@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LearnPro Kenya | Admin Login</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body { font-family: 'Inter', sans-serif; background: #f8fafc; min-height: 100vh; color: #1e293b; display: flex; flex-direction: column; overflow-x: hidden; }
+        
+        /* Top Navigation Bar - Solid White Strip */
+        .top-nav {
+            background: white;
+            border-bottom: 1px solid #e2e8f0;
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 50;
+            height: 80px; 
+            display: flex;
+            align-items: center;
+        }
+        .nav-container {
+            width: 100%;
+            max-width: 1400px; 
+            margin: 0 auto;
+            padding: 0 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .nav-logo {
+            width: 48px;
+            height: 48px;
+            background: #0056d2;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+        .nav-logo .material-symbols-outlined { font-size: 28px; }
+        .nav-text h1 {
+            font-size: 22px;
+            font-weight: 800;
+            color: #003f87;
+            line-height: 1.1;
+            letter-spacing: -0.5px;
+        }
+        .nav-text p {
+            font-size: 13px;
+            color: #64748b;
+            font-weight: 500;
+        }
+        .nav-links {
+            display: flex;
+            gap: 40px;
+            align-items: center;
+        }
+        .nav-links a {
+            font-size: 15px;
+            font-weight: 500;
+            color: #64748b;
+            text-decoration: none;
+            transition: color 0.2s;
+            cursor: pointer;
+        }
+        .nav-links a:hover { color: #0056d2; }
+
+        /* One continuous classroom background, with animated message and login card */
+        .split-layout {
+            position: relative;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: clamp(36px, 7vw, 110px);
+            width: 100%;
+            min-height: calc(100vh - 80px);
+            margin-top: 80px;
+            padding: 56px clamp(28px, 8vw, 120px);
+            background-image: linear-gradient(90deg, rgba(5, 24, 55, 0.48) 0%, rgba(5, 24, 55, 0.20) 48%, rgba(5, 24, 55, 0.10) 100%), url('image.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            overflow: hidden;
+        }
+
+        /* Floating welcome message on the left of the login card */
+        .hero-copy {
+            position: relative;
+            z-index: 2;
+            flex: 1 1 560px;
+            max-width: 680px;
+            color: #fff;
+            animation: heroFloat 5.5s ease-in-out infinite, heroReveal 1s ease-out both;
+            text-shadow: 0 3px 18px rgba(0, 0, 0, 0.28);
+        }
+        .hero-copy .hero-kicker {
+            display: inline-block;
+            margin-bottom: 18px;
+            padding: 9px 15px;
+            border: 1px solid rgba(255, 255, 255, 0.48);
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.14);
+            -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .hero-copy h2 {
+            max-width: 680px;
+            margin-bottom: 22px;
+            font-size: clamp(42px, 5vw, 68px);
+            line-height: 1.08;
+            font-weight: 800;
+            letter-spacing: -2px;
+            color: #fff;
+        }
+        .hero-copy h2 span {
+            color: #ffc45c;
+            display: block;
+        }
+        .hero-copy p {
+            max-width: 570px;
+            font-size: clamp(16px, 1.45vw, 20px);
+            line-height: 1.75;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.94);
+        }
+        .hero-accent {
+            width: 86px;
+            height: 5px;
+            margin-top: 28px;
+            border-radius: 10px;
+            background: linear-gradient(90deg, #ffc45c, #fff);
+        }
+        @keyframes heroFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-13px); }
+        }
+        @keyframes heroReveal {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* The login area is transparent; only the card sits over the image */
+        .right-panel {
+            position: relative;
+            z-index: 3;
+            flex: 0 0 min(100%, 440px);
+            width: min(100%, 440px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 0;
+            background: transparent;
+        }
+
+        .login-container {
+            width: 100%;
+            max-width: 440px;
+            background: rgba(255, 255, 255, 0.86);
+            -webkit-backdrop-filter: blur(16px);
+            backdrop-filter: blur(16px);
+            padding: 36px 32px;
+            border-radius: 18px;
+            box-shadow: 0 18px 55px rgba(15, 23, 42, 0.22);
+            border: 1px solid rgba(255, 255, 255, 0.72);
+        }
+
+        .login-logo {
+            width: 62px;
+            height: 62px;
+            margin: 0 auto 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            background: linear-gradient(135deg, #f59e0b, #db2777 55%, #2563eb);
+            border: 3px solid white;
+            border-radius: 50%;
+            box-shadow: 0 4px 14px rgba(0, 63, 135, 0.22);
+        }
+        .login-logo .material-symbols-outlined { font-size: 34px; }
+        .brand-header h2 { color: #0752b9; }
+        .brand-header .welcome-heading {
+            margin-top: 30px;
+            margin-bottom: 7px;
+            color: #14213d;
+            font-size: 25px;
+            font-weight: 800;
+        }
+        .brand-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        .brand-header h2 {
+            font-size: 24px;
+            font-weight: 800;
+            color: #0f172a;
+            margin-bottom: 8px;
+        }
+        .brand-header p {
+            font-size: 14px;
+            color: #64748b;
+        }
+
+        /* Form Elements */
+        .input-group { margin-bottom: 24px; }
+        .input-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: #475569;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .input-wrapper .material-symbols-outlined.left-icon {
+            position: absolute;
+            left: 16px;
+            color: #94a3b8;
+            font-size: 22px;
+        }
+        .input-wrapper input {
+            width: 100%;
+            padding: 16px 16px 16px 48px;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 15px;
+            color: #1e293b;
+            transition: all 0.2s;
+            background: #f8fafc;
+        }
+        .input-wrapper input:focus {
+            outline: none;
+            border-color: #003f87;
+            background: white;
+            box-shadow: 0 0 0 4px rgba(0,63,135,0.1);
+        }
+
+        /* Password Toggle Button Inside */
+        .password-toggle {
+            position: absolute;
+            right: 12px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #94a3b8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px;
+            transition: color 0.2s;
+        }
+        .password-toggle:hover { color: #003f87; }
+
+        .btn-primary {
+            width: 100%;
+            padding: 18px;
+            background: #003f87;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .btn-primary:hover { background: #002b5e; }
+
+        /* Features & Support Sections (Below the fold) */
+        .below-fold-section {
+            background: white;
+            padding: 80px 20px;
+            display: flex;
+            justify-content: center;
+            border-top: 1px solid #e2e8f0;
+        }
+        .support-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        /* Toast */
+        .toast { position: fixed; bottom: 24px; right: 24px; background: #003f87; color: white; padding: 12px 24px; border-radius: 48px; z-index: 1000; font-weight: 600; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .toast-error { background: #dc2626; }
+        .toast-success { background: #059669; }
+        .loading-spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid white; border-radius: 50%; border-top-color: transparent; animation: spin 0.6s linear infinite; margin-right: 8px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .split-layout {
+                flex-direction: column;
+                justify-content: center;
+                gap: 30px;
+                min-height: calc(100vh - 80px);
+                padding: 42px 20px;
+                background-position: 42% center;
+            }
+            .hero-copy {
+                flex: 0 1 auto;
+                width: min(100%, 650px);
+                text-align: center;
+                animation: heroReveal 1s ease-out both;
+            }
+            .hero-copy h2 { margin-left: auto; margin-right: auto; font-size: clamp(34px, 6vw, 48px); }
+            .hero-copy p { margin: 0 auto; }
+            .hero-accent { margin-left: auto; margin-right: auto; }
+            .right-panel { flex: 0 1 auto; width: min(100%, 440px); }
+            .nav-container { padding: 0 20px; }
+            .nav-links { display: none; }
+            .login-container { padding: 32px 26px; }
+        }
+        @media (max-width: 520px) {
+            .top-nav { height: 70px; }
+            .nav-logo { width: 42px; height: 42px; }
+            .nav-text h1 { font-size: 18px; }
+            .nav-text p { font-size: 11px; }
+            .split-layout {
+                margin-top: 70px;
+                min-height: calc(100vh - 70px);
+                padding: 30px 14px;
+                gap: 22px;
+                background-position: 38% center;
+            }
+            .hero-copy .hero-kicker { margin-bottom: 12px; font-size: 11px; }
+            .hero-copy h2 { font-size: clamp(30px, 9vw, 40px); letter-spacing: -1px; margin-bottom: 12px; }
+            .hero-copy p { font-size: 14px; line-height: 1.55; }
+            .hero-accent { margin-top: 16px; }
+            .login-container { padding: 28px 20px; border-radius: 16px; }
+            .brand-header { margin-bottom: 28px; }
+            .input-group { margin-bottom: 18px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Navigation Bar -->
+    <nav class="top-nav">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <div class="nav-logo">
+                    <span class="material-symbols-outlined">school</span>
+                </div>
+                <div class="nav-text">
+                    <h1>LEARNPRO KENYA</h1>
+                    <p>CBE Compliant ERP</p>
+                </div>
+            </div>
+            <div class="nav-links">
+                <a href="#features">Features</a>
+                <a href="#support">Support</a>
+                <a href="#contact">Contact</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Single full-screen background with floating welcome text and login card -->
+    <main class="split-layout">
+        <section class="hero-copy" aria-label="LearnPro Kenya introduction">
+            <span class="hero-kicker">LEARN • GROW • EXCEL</span>
+            <h2>Empowering Kenyan Schools <span>with CBE Excellence</span></h2>
+            <p>Access your specialized portal to manage CBE assessments, financial records, and student progression with our unified ERP system.</p>
+            <div class="hero-accent" aria-hidden="true"></div>
+        </section>
+
+        <div class="right-panel">
+            <div class="login-container">
+                <div class="brand-header">
+                    <div class="login-logo" aria-hidden="true"><span class="material-symbols-outlined">school</span></div>
+                    <h2>LearnPro Kenya</h2>
+                    <p>Admin Portal</p>
+                    <h3 class="welcome-heading">Welcome Back</h3>
+                    <p>Sign in to access your admin dashboard</p>
+                </div>
+
+                <form id="loginForm">
+                    <div class="input-group">
+                        <label for="schoolCode">SCHOOL CODE</label>
+                        <div class="input-wrapper">
+                            <span class="material-symbols-outlined left-icon">pin</span>
+                            <input id="schoolCode" type="text" placeholder="e.g., LP-254-MV" required>
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="email">EMAIL ADDRESS</label>
+                        <div class="input-wrapper">
+                            <span class="material-symbols-outlined left-icon">person</span>
+                            <input id="email" type="email" placeholder="admin@school.com" required>
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="password">PASSWORD</label>
+                        <div class="input-wrapper">
+                            <span class="material-symbols-outlined left-icon">key</span>
+                            <input id="password" type="password" placeholder="••••••••" required>
+                            <!-- Eye icon fixed to be inside the container -->
+                            <button type="button" class="password-toggle" onclick="togglePassword()">
+                                <span class="material-symbols-outlined" style="font-size:22px;">visibility</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; font-size: 14px;">
+                        <label style="display: flex; align-items: center; gap: 8px; color: #475569; cursor: pointer;">
+                            <input type="checkbox" style="width: 18px; height: 18px; accent-color: #003f87; border-radius: 4px;"> Remember Me
+                        </label>
+                        <a href="#support" style="color: #003f87; text-decoration: none; font-weight: 600;">Forgot password?</a>
+                    </div>
+
+                    <button type="submit" id="loginBtn" class="btn-primary">
+                        <span class="material-symbols-outlined" style="font-size:20px;">login</span> Sign In
+                    </button>
+                </form>
+
+                <div style="text-align: center; margin-top: 32px; font-size: 14px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 24px;">
+                    <p>Don't have a code? <a href="#support" style="color: #003f87; font-weight: 700; text-decoration: none;">Contact Support</a></p>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Features Section (Placeholder for anchor link) -->
+    <div id="features" style="scroll-margin-top: 80px;"></div>
+
+    <!-- Support & Contact Section -->
+    <section id="support" class="below-fold-section">
+        <div id="contact" class="support-grid">
+            <!-- WhatsApp Integration -->
+            <a href="https://wa.me/254115094893" target="_blank" class="flex items-center justify-center gap-4 p-5 border border-green-200 rounded-xl no-underline transition-colors bg-green-50 hover:bg-green-100">
+                <div class="w-12 h-12 bg-green-200 rounded-full flex items-center justify-center">
+                    <span class="material-symbols-outlined text-green-600 text-2xl">chat</span>
+                </div>
+                <div class="text-left">
+                    <p class="text-sm font-bold text-slate-800 m-0">WhatsApp Support</p>
+                    <p class="text-xs text-slate-500 m-0">+254 115 094 893</p>
+                </div>
+            </a>
+
+            <!-- Email Integration -->
+            <a href="mailto:melvinmusee2022@gmail.com" class="flex items-center justify-center gap-4 p-5 border border-blue-200 rounded-xl no-underline transition-colors bg-blue-50 hover:bg-blue-100">
+                <div class="w-12 h-12 bg-blue-200 rounded-full flex items-center justify-center">
+                    <span class="material-symbols-outlined text-blue-600 text-2xl">mail</span>
+                </div>
+                <div class="text-left">
+                    <p class="text-sm font-bold text-slate-800 m-0">Email Support</p>
+                    <p class="text-xs text-slate-500 m-0">melvinmusee2022@gmail.com</p>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyA4cm7chJXz90yOLWPtbdIW8KlEozG1lxo",
+            authDomain: "learnpro-kenya-erp.firebaseapp.com",
+            projectId: "learnpro-kenya-erp",
+            storageBucket: "learnpro-kenya-erp.firebasestorage.app",
+            messagingSenderId: "327168081514",
+            appId: "1:327168081514:web:13cdc8b827fa76d95a9413"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+        
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.className = `toast ${isError ? 'toast-error' : 'toast-success'}`;
+            toast.style.display = 'block';
+            setTimeout(() => toast.style.display = 'none', 4000);
+        }
+
+        function togglePassword() {
+            const pwd = document.getElementById('password');
+            if (pwd.type === 'password') {
+                pwd.type = 'text';
+            } else {
+                pwd.type = 'password';
+            }
+        }
+
+        // Auto redirect if already logged in
+        auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                const schoolsSnap = await db.collection('schools').where('adminId', '==', user.uid).get();
+                if (!schoolsSnap.empty) {
+                    const schoolData = schoolsSnap.docs[0].data();
+                    sessionStorage.setItem('currentSchoolCode', schoolData.schoolCode);
+                    sessionStorage.setItem('currentSchoolName', schoolData.schoolName);
+                    window.location.href = 'dashboard.html';
+                }
+            }
+        });
+
+        // LOGIN
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            const schoolCode = document.getElementById('schoolCode').value.trim().toUpperCase();
+
+            const btn = document.getElementById('loginBtn');
+            btn.innerHTML = '<span class="loading-spinner"></span> Signing in...';
+            btn.disabled = true;
+
+            try {
+                const schoolDoc = await db.collection('schools').doc(schoolCode).get();
+                if (!schoolDoc.exists) throw new Error('School code not found');
+
+                const userCred = await auth.signInWithEmailAndPassword(email, password);
+                const schoolData = schoolDoc.data();
+                
+                if (schoolData.adminId !== userCred.user.uid) {
+                    await auth.signOut();
+                    throw new Error('Invalid credentials');
+                }
+
+                sessionStorage.setItem('currentSchoolCode', schoolCode);
+                sessionStorage.setItem('currentSchoolName', schoolData.schoolName);
+                showToast('Login successful! Redirecting...');
+                setTimeout(() => window.location.href = 'dashboard.html', 1000);
+            } catch (error) {
+                showToast(error.message || 'Invalid credentials', true);
+                btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:20px;">login</span> Sign In';
+                btn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
