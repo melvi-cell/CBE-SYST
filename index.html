@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LearnPro Kenya | Admin Login</title>
+    <link rel="icon" type="image/png" href="favK.png">
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        html, body { height: 100%; overflow: hidden; }
+        body { font-family: 'Inter', sans-serif; background: #f8fafc; color: #1e293b; display: flex; flex-direction: column; }
+
+        .top-nav {
+            background: white;
+            border-bottom: 1px solid #e2e8f0;
+            flex: 0 0 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            z-index: 50;
+        }
+        .nav-container {
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .nav-brand { display: flex; align-items: center; gap: 12px; }
+        .nav-logo {
+            width: 38px; height: 38px;
+            background: #0056d2; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center; color: white;
+        }
+        .nav-logo .material-symbols-outlined { font-size: 22px; }
+        .nav-text h1 { font-size: 18px; font-weight: 800; color: #003f87; line-height: 1.1; letter-spacing: -0.4px; }
+        .nav-text p { font-size: 11px; color: #64748b; font-weight: 500; }
+        .nav-links { display: flex; gap: 32px; align-items: center; }
+        .nav-links a { font-size: 14px; font-weight: 500; color: #64748b; text-decoration: none; transition: color 0.2s; cursor: pointer; }
+        .nav-links a:hover { color: #0056d2; }
+
+        /* Image fills middle edge-to-edge; zero top padding so it touches the top bar */
+        .split-layout {
+            flex: 1 1 auto;
+            min-height: 0;
+            position: relative;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: clamp(28px, 6vw, 90px);
+            width: 100%;
+            padding: 0 clamp(24px, 6vw, 100px); /* top padding removed */
+            background-color: #051837;
+            background-image: linear-gradient(90deg, rgba(5, 24, 55, 0.48) 0%, rgba(5, 24, 55, 0.20) 48%, rgba(5, 24, 55, 0.10) 100%), url('image.png');
+            background-size: 100% 100%;
+            background-position: center;
+            background-repeat: no-repeat;
+            overflow: hidden;
+        }
+
+        /* Full-height edge ribbons: flush to both sides, sweeping inward more
+           strongly as they rise from the bottom. The background image stays visible. */
+        .split-layout::before,
+        .split-layout::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: clamp(76px, 10vw, 150px);
+            z-index: 1;
+            pointer-events: none;
+            opacity: .96;
+            background:
+                linear-gradient(145deg,
+                    rgba(255, 211, 78, .98) 0%,
+                    rgba(255, 190, 54, .88) 24%,
+                    rgba(63, 143, 238, .88) 62%,
+                    rgba(25, 91, 190, .98) 100%);
+            filter: drop-shadow(0 0 16px rgba(52, 126, 225, .28));
+        }
+        .split-layout::before {
+            left: 0;
+            border-radius: 0 0 100% 0 / 0 0 18% 0;
+            clip-path: polygon(0 0, 100% 0, 96% 14%, 86% 29%, 70% 44%,
+                               53% 59%, 34% 74%, 15% 89%, 0 100%);
+            animation: edgeRiseLeft 5.8s ease-in-out infinite alternate;
+        }
+        .split-layout::after {
+            right: 0;
+            border-radius: 0 0 0 100% / 0 0 0 18%;
+            clip-path: polygon(0 0, 100% 0, 100% 100%, 85% 89%, 66% 74%,
+                               47% 59%, 30% 44%, 14% 29%, 4% 14%);
+            animation: edgeRiseRight 5.8s ease-in-out infinite alternate;
+        }
+        @keyframes edgeRiseLeft {
+            from { clip-path: polygon(0 0, 78% 0, 75% 14%, 67% 29%, 54% 44%,
+                                      40% 59%, 26% 74%, 11% 89%, 0 100%); }
+            to   { clip-path: polygon(0 0, 100% 0, 96% 14%, 86% 29%, 70% 44%,
+                                      53% 59%, 34% 74%, 15% 89%, 0 100%); }
+        }
+        @keyframes edgeRiseRight {
+            from { clip-path: polygon(22% 0, 100% 0, 100% 100%, 89% 89%, 74% 74%,
+                                      60% 59%, 46% 44%, 33% 29%, 25% 14%); }
+            to   { clip-path: polygon(0 0, 100% 0, 100% 100%, 85% 89%, 66% 74%,
+                                      47% 59%, 30% 44%, 14% 29%, 4% 14%); }
+        }
+
+        .hero-copy {
+            position: relative;
+            z-index: 2;
+            flex: 1 1 auto;
+            max-width: 620px;
+            color: #fff;
+            animation: heroFloat 5.5s ease-in-out infinite, heroReveal 1s ease-out both;
+            text-shadow: 0 3px 18px rgba(0, 0, 0, 0.28);
+        }
+        .hero-copy .hero-kicker {
+            display: inline-block;
+            margin-bottom: 12px;
+            padding: 7px 13px;
+            border: 1px solid rgba(255, 255, 255, 0.48);
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.14);
+            -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
+            font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+        }
+        .hero-copy h2 {
+            margin-bottom: 12px;
+            font-size: clamp(26px, 3.2vw, 46px);
+            line-height: 1.08;
+            font-weight: 800;
+            letter-spacing: -1.2px;
+            color: #fff;
+        }
+        .hero-copy h2 span { color: #ffc45c; display: block; }
+        .hero-copy p {
+            max-width: 520px;
+            font-size: clamp(13px, 1vw, 16px);
+            line-height: 1.55;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.94);
+        }
+        .hero-accent { width: 72px; height: 4px; margin-top: 14px; border-radius: 10px; background: linear-gradient(90deg, #ffc45c, #fff); }
+        @keyframes heroFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-13px); }
+        }
+        @keyframes heroReveal { from { opacity: 0; } to { opacity: 1; } }
+
+        .right-panel {
+            position: relative; z-index: 3;
+            flex: 0 0 min(100%, 440px);
+            width: min(100%, 440px);
+            display: flex; justify-content: center; align-items: center;
+            height: 100%;
+            min-height: 0;
+        }
+
+        .login-container {
+            width: 100%;
+            max-width: 440px;
+            max-height: calc(100% - 32px);
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.90);
+            -webkit-backdrop-filter: blur(16px);
+            backdrop-filter: blur(16px);
+            padding: 26px 28px;
+            border-radius: 18px;
+            box-shadow: 0 18px 55px rgba(15, 23, 42, 0.22);
+            border: 1px solid rgba(255, 255, 255, 0.72);
+            display: flex;
+            flex-direction: column;
+        }
+        .login-logo {
+            width: 42px; height: 42px; margin: 0 auto 6px;
+            display: flex; align-items: center; justify-content: center;
+            color: white;
+            background: linear-gradient(135deg, #f59e0b, #db2777 55%, #2563eb);
+            border: 3px solid white; border-radius: 50%;
+            box-shadow: 0 4px 14px rgba(0, 63, 135, 0.22);
+        }
+        .login-logo .material-symbols-outlined { font-size: 22px; }
+
+        .brand-header { text-align: center; margin-bottom: 12px; }
+        .brand-header h2 { font-size: 17px; font-weight: 800; color: #0f172a; margin-bottom: 2px; }
+        .brand-header p { font-size: 12px; color: #64748b; }
+        .brand-header .welcome-heading { margin-top: 8px; margin-bottom: 2px; color: #14213d; font-size: 17px; font-weight: 800; }
+
+        .input-group { margin-bottom: 9px; }
+        .input-group label {
+            display: block; font-size: 10px; font-weight: 700; color: #475569;
+            margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .input-wrapper { position: relative; display: flex; align-items: center; }
+        .input-wrapper .material-symbols-outlined.left-icon {
+            position: absolute; left: 13px; color: #94a3b8; font-size: 19px;
+        }
+        .input-wrapper input {
+            width: 100%;
+            padding: 9px 9px 9px 40px;
+            border: 1px solid #cbd5e1; border-radius: 9px;
+            font-size: 13px; color: #1e293b; transition: all 0.2s; background: #f8fafc;
+        }
+        .input-wrapper input:focus {
+            outline: none; border-color: #003f87; background: white;
+            box-shadow: 0 0 0 4px rgba(0,63,135,0.1);
+        }
+        .input-wrapper input.input-error {
+            border-color: #dc2626 !important;
+            background: #fef2f2 !important;
+            box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.12) !important;
+        }
+        .password-toggle {
+            position: absolute; right: 10px; background: none; border: none;
+            cursor: pointer; color: #94a3b8; display: flex; align-items: center;
+            justify-content: center; padding: 3px; transition: color 0.2s;
+        }
+        .password-toggle:hover { color: #003f87; }
+
+        .btn-primary {
+            width: 100%; padding: 10px; background: #003f87; color: white;
+            border: none; border-radius: 9px; font-size: 14px; font-weight: 600;
+            cursor: pointer; transition: background 0.2s;
+            display: flex; justify-content: center; align-items: center; gap: 8px;
+            margin-top: 4px;
+        }
+        .btn-primary:hover { background: #002b5e; }
+
+        .forgot-message {
+            display: none;
+            margin: -2px 0 8px;
+            padding: 9px 11px;
+            border-radius: 8px;
+            font-size: 11px;
+            line-height: 1.45;
+            overflow-wrap: anywhere;
+        }
+        .forgot-message.error {
+            display: block;
+            color: #991b1b;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+        }
+        .forgot-message.success {
+            display: block;
+            color: #065f46;
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+        }
+
+        .below-fold-section {
+            flex: 0 0 auto;
+            background: white;
+            padding: 8px 20px;
+            display: flex;
+            justify-content: center;
+            border-top: 1px solid #e2e8f0;
+        }
+        .support-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 10px;
+            max-width: 760px;
+            width: 100%;
+        }
+        .support-grid a { padding: 6px 12px !important; }
+        .support-grid a .w-10 { width: 32px !important; height: 32px !important; }
+        .support-grid a span.material-symbols-outlined { font-size: 18px !important; }
+
+        .toast { position: fixed; bottom: 24px; right: 24px; background: #003f87; color: white; padding: 12px 24px; border-radius: 48px; z-index: 1000; font-weight: 600; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15); max-width: 420px; font-size: 14px; }
+        .toast-error { background: #dc2626; }
+        .toast-success { background: #059669; }
+        .loading-spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid white; border-radius: 50%; border-top-color: transparent; animation: spin 0.6s linear infinite; margin-right: 8px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (prefers-reduced-motion: reduce) {
+        }
+
+        @media (max-width: 900px) {
+            .split-layout {
+                flex-direction: column;
+                justify-content: center;
+                gap: 14px;
+                padding: 0 18px;
+            }
+            .hero-copy { flex: 0 1 auto; width: min(100%, 640px); text-align: center; animation: heroReveal 1s ease-out both; }
+            .hero-copy h2 { margin-left: auto; margin-right: auto; }
+            .hero-copy p { margin: 0 auto; }
+            .hero-accent { margin-left: auto; margin-right: auto; }
+            .right-panel { flex: 0 1 auto; width: min(100%, 440px); height: auto; }
+            .nav-container { padding: 0 18px; }
+            .nav-links { display: none; }
+        }
+        @media (max-width: 520px) {
+            .top-nav { flex: 0 0 54px; height: 54px; }
+            .nav-logo { width: 32px; height: 32px; }
+            .nav-logo .material-symbols-outlined { font-size: 18px; }
+            .nav-text h1 { font-size: 14px; }
+            .nav-text p { font-size: 9px; }
+            .split-layout { padding: 8px 12px; gap: 8px; }
+            .split-layout::before { left: 5px; }
+            .split-layout::after { right: 5px; }
+            .hero-copy .hero-kicker { margin-bottom: 6px; font-size: 9px; padding: 5px 9px; }
+            .hero-copy h2 { font-size: clamp(20px, 6vw, 28px); letter-spacing: -0.8px; margin-bottom: 6px; }
+            .hero-copy p { font-size: 11px; line-height: 1.4; }
+            .hero-accent { margin-top: 8px; width: 50px; height: 3px; }
+            .login-container { padding: 16px 18px; border-radius: 14px; max-height: calc(100% - 16px); }
+            .brand-header { margin-bottom: 8px; }
+            .brand-header .welcome-heading { margin-top: 4px; font-size: 14px; }
+            .input-group { margin-bottom: 7px; }
+            .input-wrapper input { padding: 8px 8px 8px 36px; font-size: 12px; }
+            .btn-primary { padding: 9px; font-size: 13px; }
+            .below-fold-section { padding: 6px 8px; }
+            .support-grid { gap: 6px; grid-template-columns: 1fr; }
+            .support-grid a { padding: 5px 10px !important; }
+        }
+        @media (max-height: 760px) {
+            .login-logo { width: 36px; height: 36px; margin-bottom: 4px; }
+            .login-logo .material-symbols-outlined { font-size: 18px; }
+            .brand-header { margin-bottom: 8px; }
+            .brand-header h2 { font-size: 15px; }
+            .brand-header .welcome-heading { margin-top: 4px; font-size: 14px; }
+            .input-group { margin-bottom: 7px; }
+            .input-wrapper input { padding: 7px 7px 7px 36px; font-size: 12px; }
+            .btn-primary { padding: 9px; font-size: 13px; }
+            .login-container { padding: 12px 16px; }
+            .hero-copy h2 { font-size: clamp(22px, 2.8vw, 38px); }
+            .hero-copy p { font-size: 13px; }
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="top-nav">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <div class="nav-logo">
+                    <span class="material-symbols-outlined">school</span>
+                </div>
+                <div class="nav-text">
+                    <h1>LEARNPRO KENYA</h1>
+                    <p>CBE Compliant ERP</p>
+                </div>
+            </div>
+            <div class="nav-links">
+                <a href="#features">Features</a>
+                <a href="#support">Support</a>
+                <a href="#contact">Contact</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="split-layout">
+        <section class="hero-copy" aria-label="LearnPro Kenya introduction">
+            <span class="hero-kicker">LEARN • GROW • EXCEL</span>
+            <h2>Empowering Kenyan Schools <span>with CBE Excellence</span></h2>
+            <p>Access your specialized portal to manage CBE assessments, financial records, and student progression with our unified ERP system.</p>
+            <div class="hero-accent" aria-hidden="true"></div>
+        </section>
+
+        <div class="right-panel">
+            <div class="login-container">
+                <div class="brand-header">
+                    <div class="login-logo" aria-hidden="true"><span class="material-symbols-outlined">school</span></div>
+                    <h2>LearnPro Kenya</h2>
+                    <p>Admin Portal</p>
+                    <h3 class="welcome-heading">Welcome Back</h3>
+                    <p>Sign in to access your admin dashboard</p>
+                </div>
+
+                <form id="loginForm">
+                    <div class="input-group">
+                        <label for="schoolCode">SCHOOL CODE</label>
+                        <div class="input-wrapper">
+                            <span class="material-symbols-outlined left-icon">pin</span>
+                            <input id="schoolCode" type="text" placeholder="e.g., LP-254-MV" required>
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="email">EMAIL ADDRESS</label>
+                        <div class="input-wrapper">
+                            <span class="material-symbols-outlined left-icon">person</span>
+                            <input id="email" type="email" placeholder="admin@school.com" required>
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="password">PASSWORD</label>
+                        <div class="input-wrapper">
+                            <span class="material-symbols-outlined left-icon">key</span>
+                            <input id="password" type="password" placeholder="••••••••" required>
+                            <button type="button" class="password-toggle" onclick="togglePassword()">
+                                <span class="material-symbols-outlined" style="font-size:18px;">visibility</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px; font-size: 12px;">
+                        <label style="display: flex; align-items: center; gap: 6px; color: #475569; cursor: pointer;">
+                            <input type="checkbox" style="width: 15px; height: 15px; accent-color: #003f87; border-radius: 4px;"> Remember Me
+                        </label>
+                        <a href="#" id="forgotLink" style="color: #003f87; text-decoration: none; font-weight: 600;">Forgot password?</a>
+                    </div>
+                    <p id="forgotMessage" class="forgot-message" role="alert" aria-live="polite"></p>
+
+                    <button type="submit" id="loginBtn" class="btn-primary">
+                        <span class="material-symbols-outlined" style="font-size:18px;">login</span> Sign In
+                    </button>
+                </form>
+
+                <div style="text-align: center; margin-top: 8px; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 8px;">
+                    <p>Don't have a code? <a href="https://wa.me/254115094893" target="_blank" style="color: #003f87; font-weight: 700; text-decoration: none;">Contact Support</a></p>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <section id="support" class="below-fold-section">
+        <div id="contact" class="support-grid">
+            <a href="https://wa.me/254115094893" target="_blank" class="flex items-center justify-center gap-3 border border-green-200 rounded-lg no-underline transition-colors bg-green-50 hover:bg-green-100">
+                <div class="bg-green-200 rounded-full flex items-center justify-center">
+                    <span class="material-symbols-outlined text-green-600">chat</span>
+                </div>
+                <div class="text-left">
+                    <p class="text-xs font-bold text-slate-800 m-0">WhatsApp Support</p>
+                    <p class="text-[11px] text-slate-500 m-0">+254 115 094 893</p>
+                </div>
+            </a>
+
+            <a href="mailto:melvinmusee2022@gmail.com" class="flex items-center justify-center gap-3 border border-blue-200 rounded-lg no-underline transition-colors bg-blue-50 hover:bg-blue-100">
+                <div class="bg-blue-200 rounded-full flex items-center justify-center">
+                    <span class="material-symbols-outlined text-blue-600">mail</span>
+                </div>
+                <div class="text-left">
+                    <p class="text-xs font-bold text-slate-800 m-0">Email Support</p>
+                    <p class="text-[11px] text-slate-500 m-0">melvinmusee2022@gmail.com</p>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyA4cm7chJXz90yOLWPtbdIW8KlEozG1lxo",
+            authDomain: "learnpro-kenya-erp.firebaseapp.com",
+            projectId: "learnpro-kenya-erp",
+            storageBucket: "learnpro-kenya-erp.firebasestorage.app",
+            messagingSenderId: "327168081514",
+            appId: "1:327168081514:web:13cdc8b827fa76d95a9413"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        try {
+            db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+        } catch (e) { /* ignore */ }
+        
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.className = `toast ${isError ? 'toast-error' : 'toast-success'}`;
+            toast.style.display = 'block';
+            setTimeout(() => toast.style.display = 'none', 6000);
+        }
+
+        function togglePassword() {
+            const pwd = document.getElementById('password');
+            pwd.type = pwd.type === 'password' ? 'text' : 'password';
+        }
+
+        function markError(el) {
+            el.classList.add('input-error');
+            setTimeout(() => el.classList.remove('input-error'), 3500);
+        }
+
+        // Extract any email-looking value anywhere inside a school doc (any field name)
+        function extractEmailsFromDoc(data) {
+            const found = new Set();
+            const emailRe = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+            const walk = (val) => {
+                if (val == null) return;
+                if (typeof val === 'string') {
+                    const m = val.match(emailRe);
+                    if (m) m.forEach(e => found.add(e.toLowerCase().trim()));
+                } else if (typeof val === 'object') {
+                    Object.values(val).forEach(walk);
+                }
+            };
+            walk(data);
+            return [...found];
+        }
+
+        function waitForFirestore(timeoutMs = 5000) {
+            return new Promise((resolve) => {
+                let done = false;
+                const unsub = db.collection('__ping__').limit(1).onSnapshot(
+                    () => { if (!done) { done = true; unsub(); resolve(true); } },
+                    () => { if (!done) { done = true; unsub(); resolve(false); } }
+                );
+                setTimeout(() => { if (!done) { done = true; try { unsub(); } catch(e){} resolve(false); } }, timeoutMs);
+            });
+        }
+
+        auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                try {
+                    const schoolsSnap = await db.collection('schools').where('adminId', '==', user.uid).get();
+                    if (!schoolsSnap.empty) {
+                        const schoolData = schoolsSnap.docs[0].data();
+                        sessionStorage.setItem('currentSchoolCode', schoolData.schoolCode);
+                        sessionStorage.setItem('currentSchoolName', schoolData.schoolName);
+                        window.location.href = 'dashboard.html';
+                    }
+                } catch (e) { /* silent */ }
+            }
+        });
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            const schoolCode = document.getElementById('schoolCode').value.trim().toUpperCase();
+
+            const btn = document.getElementById('loginBtn');
+            btn.innerHTML = '<span class="loading-spinner"></span> Signing in...';
+            btn.disabled = true;
+
+            try {
+                const schoolDoc = await db.collection('schools').doc(schoolCode).get();
+                if (!schoolDoc.exists) throw new Error('School code not found');
+
+                const userCred = await auth.signInWithEmailAndPassword(email, password);
+                const schoolData = schoolDoc.data();
+                
+                if (schoolData.adminId !== userCred.user.uid) {
+                    await auth.signOut();
+                    throw new Error('Invalid credentials');
+                }
+
+                sessionStorage.setItem('currentSchoolCode', schoolCode);
+                sessionStorage.setItem('currentSchoolName', schoolData.schoolName);
+                showToast('Login successful! Redirecting...');
+                setTimeout(() => window.location.href = 'dashboard.html', 1000);
+            } catch (error) {
+                showToast(error.message || 'Invalid credentials', true);
+                btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px;">login</span> Sign In';
+                btn.disabled = false;
+            }
+        });
+
+        // ============ FORGOT PASSWORD — verify school code/email before reset ============
+        function showForgotMessage(message, type = 'error') {
+            const messageEl = document.getElementById('forgotMessage');
+            messageEl.textContent = message;
+            messageEl.className = 'forgot-message ' + type;
+            showToast(message, type === 'error');
+        }
+
+        function collectRegisteredEmails(data) {
+            const found = new Set();
+            const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+            function walk(value) {
+                if (value == null) return;
+                if (typeof value === 'string') {
+                    const candidate = value.trim().toLowerCase();
+                    // Extract email addresses embedded in strings as well as plain email fields.
+                    const matches = candidate.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) || [];
+                    matches.forEach(address => {
+                        const normalized = address.trim().toLowerCase();
+                        if (emailPattern.test(normalized)) found.add(normalized);
+                    });
+                } else if (Array.isArray(value)) {
+                    value.forEach(walk);
+                } else if (typeof value === 'object') {
+                    Object.values(value).forEach(walk);
+                }
+            }
+
+            walk(data);
+            return [...found];
+        }
+
+        document.getElementById('forgotLink').addEventListener('click', async (e) => {
+            e.preventDefault();
+
+            const schoolCodeEl = document.getElementById('schoolCode');
+            const emailEl = document.getElementById('email');
+            const schoolCode = schoolCodeEl.value.trim().toUpperCase();
+            const email = emailEl.value.trim().toLowerCase();
+            const messageEl = document.getElementById('forgotMessage');
+
+            messageEl.textContent = '';
+            messageEl.className = 'forgot-message';
+
+            if (!schoolCode) {
+                showForgotMessage('Please enter your School Code first.');
+                markError(schoolCodeEl);
+                schoolCodeEl.focus();
+                return;
+            }
+            if (!email) {
+                showForgotMessage('Please enter your Email Address first.');
+                markError(emailEl);
+                emailEl.focus();
+                return;
+            }
+            if (!emailRe_test(email)) {
+                showForgotMessage('Please enter a valid email address.');
+                markError(emailEl);
+                emailEl.focus();
+                return;
+            }
+
+            const link = document.getElementById('forgotLink');
+            const originalText = link.textContent;
+            link.textContent = 'Verifying...';
+            link.style.pointerEvents = 'none';
+            link.style.opacity = '0.6';
+
+            try {
+                // Read the exact school document used by the login flow. Do not rely on a
+                // separate ping collection, which may be blocked by Firestore security rules.
+                const schoolDoc = await db.collection('schools').doc(schoolCode).get();
+
+                if (!schoolDoc.exists) {
+                    markError(schoolCodeEl);
+                    throw new Error('School code "' + schoolCode + '" was not found. Check the code and try again.');
+                }
+
+                const schoolData = schoolDoc.data() || {};
+                const registeredEmails = collectRegisteredEmails(schoolData);
+
+                // Also inspect the explicitly named admin/contact email fields.
+                ['adminEmail', 'adminGmail', 'adminEmailAddress', 'emailAddress',
+                 'email', 'contactEmail', 'contact_email', 'administratorEmail']
+                    .forEach(field => {
+                        const value = schoolData[field];
+                        if (typeof value === 'string' && emailRe_test(value.trim())) {
+                            registeredEmails.push(value.trim().toLowerCase());
+                        }
+                    });
+
+                const uniqueRegistered = [...new Set(registeredEmails)];
+
+                if (uniqueRegistered.length === 0) {
+                    markError(schoolCodeEl);
+                    showForgotMessage('This school code exists, but no registered admin email was found for it. Please contact LearnPro support.');
+                    return;
+                }
+
+                if (!uniqueRegistered.includes(email)) {
+                    markError(schoolCodeEl);
+                    markError(emailEl);
+                    showForgotMessage('Email mismatch: ' + email + ' is not registered under school code "' +
+                        schoolCode + '". Check the school code and email address, then try again.');
+                    return;
+                }
+
+                // Only send a reset email after the school-code/email association is confirmed.
+                await auth.sendPasswordResetEmail(email);
+                showForgotMessage('Password reset link sent to ' + email + '. Check your inbox and spam folder.', 'success');
+                link.textContent = 'Email Sent ✓';
+                setTimeout(() => {
+                    link.textContent = originalText;
+                    link.style.pointerEvents = 'auto';
+                    link.style.opacity = '1';
+                }, 6000);
+            } catch (error) {
+                console.error('[Forgot Password]', error);
+                let msg = error.message || 'Could not send the password reset email.';
+                if (error.code === 'auth/user-not-found') {
+                    msg = 'No LearnPro account was found for that email address.';
+                } else if (error.code === 'auth/invalid-email') {
+                    msg = 'That email address is not valid.';
+                } else if (error.code === 'auth/too-many-requests') {
+                    msg = 'Too many reset attempts. Please try again later.';
+                } else if (error.code === 'auth/network-request-failed') {
+                    msg = 'Network error. Check your internet connection and try again.';
+                } else if (error.code === 'permission-denied') {
+                    msg = 'LearnPro could not read this school record. Please check Firestore read permissions or contact support.';
+                }
+                showForgotMessage(msg);
+            } finally {
+                link.textContent = originalText;
+                link.style.pointerEvents = 'auto';
+                link.style.opacity = '1';
+            }
+        });
+
+        function emailRe_test(s) {
+            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s || '');
+        }
+    </script>
+</body>
+</html>

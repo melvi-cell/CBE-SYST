@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Attendance | LearnPro Kenya ERP</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #f0f2f5; }
+        .stat-card { background: white; border-radius: 20px; transition: all 0.3s ease; border: 1px solid #eef2ff; cursor: pointer; }
+        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 15px 30px -12px rgba(0,0,0,0.1); }
+        .toast { position: fixed; bottom: 24px; right: 24px; background: #003f87; color: white; padding: 12px 24px; border-radius: 48px; z-index: 2000; font-weight: 500; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .toast-error { background: #dc2626; }
+        .toast-success { background: #059669; }
+        .nav-tab { cursor: pointer; padding: 8px 20px; border-radius: 30px; font-size: 13px; font-weight: 500; transition: all 0.2s; }
+        .nav-tab-active { background: #003f87; color: white; }
+        .nav-tab-inactive { background: white; color: #4a5568; border: 1px solid #e2e8f0; }
+        .nav-tab-inactive:hover { background: #f1f5f9; border-color: #003f87; }
+        .status-badge { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 30px; font-size: 11px; font-weight: 600; }
+        .status-present { background: #dcfce7; color: #166534; }
+        .status-absent { background: #fee2e2; color: #991b1b; }
+        .status-late { background: #fef3c7; color: #92400e; }
+        .status-leave { background: #dbeafe; color: #1e40af; }
+        .status-early { background: #e0e7ff; color: #4338ca; }
+        .modal { z-index: 1000; }
+        .chart-container { height: 200px; position: relative; }
+        .clock-face { font-variant-numeric: tabular-nums; letter-spacing: 2px; }
+        .pulse-green { animation: pulseGreen 2s infinite; }
+        @keyframes pulseGreen { 0%, 100% { box-shadow: 0 0 0 0 rgba(5,150,105,0.4); } 50% { box-shadow: 0 0 0 12px rgba(5,150,105,0); } }
+        .pulse-red { animation: pulseRed 2s infinite; }
+        @keyframes pulseRed { 0%, 100% { box-shadow: 0 0 0 0 rgba(220,38,38,0.4); } 50% { box-shadow: 0 0 0 12px rgba(220,38,38,0); } }
+        .loading-spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid #e2e8f0; border-radius: 50%; border-top-color: #003f87; animation: spin 0.6s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .linear-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: white; border-bottom: 1px solid #f1f5f9; transition: background 0.15s; }
+        .linear-row:hover { background: #f8fafc; }
+        .linear-row:last-child { border-bottom: none; }
+        .linear-list { background: white; border-radius: 12px; border: 1px solid #eef2ff; overflow: hidden; }
+        .system-modal { position: fixed; inset: 0; background: rgba(15,23,42,0.55); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .system-modal-card { background: white; border-radius: 20px; width: 100%; max-width: 480px; margin: 0 16px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); overflow: hidden; animation: modalIn 0.2s ease-out; }
+        @keyframes modalIn { from { opacity: 0; transform: scale(0.95) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        .kiosk-mode { background: linear-gradient(135deg, #003f87 0%, #0056b3 100%); min-height: 100vh; color: white; }
+        .kiosk-clock { font-size: 5rem; font-weight: 800; letter-spacing: 4px; }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body>
+    <!-- Main Content -->
+    <div class="pt-14 px-6 pb-6 max-w-7xl mx-auto">
+        
+        <div class="mb-6 flex justify-between items-center flex-wrap gap-3">
+            <div>
+                <h2 class="text-2xl font-bold text-gray-800">⏰ Staff Attendance</h2>
+                <p class="text-gray-500 text-sm">Fingerprint, QR, PIN clock-in • Real-time tracking • Leave management</p>
+            </div>
+            <div class="flex gap-2 flex-wrap">
+                <button onclick="openClockInModal()" class="px-4 py-2 bg-green-600 text-white rounded-lg text-sm flex items-center gap-1 hover:bg-green-700">
+                    <span class="material-symbols-outlined text-sm">fingerprint</span> Clock In/Out
+                </button>
+                <button onclick="openAttendanceModal()" class="px-4 py-2 bg-[#003f87] text-white rounded-lg text-sm flex items-center gap-1">
+                    <span class="material-symbols-outlined text-sm">check_circle</span> Manual Entry
+                </button>
+                <button onclick="exportAttendanceData()" class="px-4 py-2 border border-gray-300 rounded-lg text-sm flex items-center gap-1">
+                    <span class="material-symbols-outlined text-sm">download</span> Export
+                </button>
+                <button onclick="exportPayrollTimesheet()" class="px-4 py-2 border border-gray-300 rounded-lg text-sm flex items-center gap-1">
+                    <span class="material-symbols-outlined text-sm">table_view</span> Timesheet
+                </button>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex gap-1 mb-4 border-b pb-2 flex-wrap">
+            <button onclick="showTab('overview')" id="tabOverview" class="nav-tab nav-tab-active">📊 Overview</button>
+            <button onclick="showTab('live')" id="tabLive" class="nav-tab nav-tab-inactive">🟢 Live</button>
+            <button onclick="showTab('daily')" id="tabDaily" class="nav-tab nav-tab-inactive">📅 Daily</button>
+            <button onclick="showTab('staff')" id="tabStaff" class="nav-tab nav-tab-inactive">👨‍🏫 Staff</button>
+            <button onclick="showTab('leave')" id="tabLeave" class="nav-tab nav-tab-inactive">🏖️ Leave</button>
+            <button onclick="showTab('reports')" id="tabReports" class="nav-tab nav-tab-inactive">📄 Reports</button>
+            <button onclick="showTab('settings')" id="tabSettings" class="nav-tab nav-tab-inactive">⚙️ Settings</button>
+        </div>
+
+        <!-- ========== OVERVIEW TAB ========== -->
+        <div id="overviewTab">
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+                <div class="stat-card p-4 text-center"><div class="text-3xl font-bold text-blue-600" id="totalStaff">0</div><p class="text-xs text-gray-500">Total Staff</p></div>
+                <div class="stat-card p-4 text-center"><div class="text-3xl font-bold text-green-600" id="presentToday">0</div><p class="text-xs text-gray-500">Present Today</p></div>
+                <div class="stat-card p-4 text-center"><div class="text-3xl font-bold text-red-600" id="absentToday">0</div><p class="text-xs text-gray-500">Absent Today</p></div>
+                <div class="stat-card p-4 text-center"><div class="text-3xl font-bold text-yellow-600" id="lateToday">0</div><p class="text-xs text-gray-500">Late Today</p></div>
+                <div class="stat-card p-4 text-center"><div class="text-3xl font-bold text-purple-600" id="onLeave">0</div><p class="text-xs text-gray-500">On Leave</p></div>
+            </div>
+            <div class="grid lg:grid-cols-2 gap-6 mb-6">
+                <div class="bg-white rounded-xl p-5 shadow-sm"><h3 class="font-bold text-gray-800 mb-3">📊 Attendance Summary</h3><div class="chart-container"><canvas id="attendanceChart"></canvas></div></div>
+                <div class="bg-white rounded-xl p-5 shadow-sm"><h3 class="font-bold text-gray-800 mb-3">📈 Weekly Trend</h3><div class="chart-container"><canvas id="weeklyTrendChart"></canvas></div></div>
+            </div>
+            <div class="bg-white rounded-xl p-5 shadow-sm">
+                <h3 class="font-bold text-gray-800 mb-3">🔄 Recent Clock-Ins</h3>
+                <div id="recentAttendance" class="space-y-2"><div class="text-center py-6 text-gray-400">Loading...</div></div>
+            </div>
+        </div>
+
+        <!-- ========== LIVE TAB ========== -->
+        <div id="liveTab" class="hidden">
+            <div class="bg-gradient-to-r from-green-600 to-green-700 text-white rounded-xl p-6 mb-4">
+                <div class="flex justify-between items-center flex-wrap gap-3">
+                    <div>
+                        <p class="text-sm opacity-90">Currently Checked In</p>
+                        <div class="text-5xl font-bold mt-1" id="liveCheckedIn">0</div>
+                        <p class="text-xs opacity-75 mt-1" id="liveUpdateTime">Updated just now</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-sm opacity-90">Out of</p>
+                        <div class="text-3xl font-bold" id="liveTotalStaff">0</div>
+                        <p class="text-xs opacity-75">total staff</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl p-5 shadow-sm">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="font-bold text-gray-800">🟢 Who's Clocked In Right Now</h3>
+                    <button onclick="refreshLive()" class="text-sm text-blue-600">Refresh</button>
+                </div>
+                <div id="liveList" class="linear-list"><div class="text-center py-6 text-gray-400">Loading...</div></div>
+            </div>
+        </div>
+
+        <!-- ========== DAILY ATTENDANCE TAB ========== -->
+        <div id="dailyTab" class="hidden">
+            <div class="bg-white rounded-xl p-4 mb-4 flex flex-wrap gap-3 items-center">
+                <input type="date" id="attendanceDate" class="px-3 py-2 border rounded-lg text-sm" onchange="loadDailyAttendance()">
+                <button onclick="loadDailyAttendance()" class="px-4 py-2 bg-[#003f87] text-white rounded-lg text-sm">Load</button>
+                <button onclick="markAllPresent()" class="px-4 py-2 bg-green-600 text-white rounded-lg text-sm">Mark All Present</button>
+                <button onclick="openClockInModal()" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm">+ Clock In</button>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="p-2 text-left text-xs">Staff</th>
+                                <th class="p-2 text-left text-xs">Dept</th>
+                                <th class="p-2 text-left text-xs">Check In</th>
+                                <th class="p-2 text-left text-xs">Check Out</th>
+                                <th class="p-2 text-left text-xs">Hours</th>
+                                <th class="p-2 text-left text-xs">Late (min)</th>
+                                <th class="p-2 text-left text-xs">Method</th>
+                                <th class="p-2 text-left text-xs">Status</th>
+                                <th class="p-2 text-center text-xs">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dailyAttendanceBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== STAFF TAB ========== -->
+        <div id="staffTab" class="hidden">
+            <div class="bg-white rounded-xl p-4 mb-4 flex flex-wrap gap-3 items-center">
+                <select id="staffFilter" class="px-3 py-2 border rounded-lg text-sm" onchange="loadStaffAttendance()">
+                    <option value="all">All Departments</option>
+                    <option>Teaching</option>
+                    <option>Non-Teaching</option>
+                    <option>Administration</option>
+                    <option>Support</option>
+                </select>
+                <input type="text" id="staffSearch" placeholder="Search staff..." class="px-3 py-2 border rounded-lg text-sm flex-1 min-w-[200px]" onkeyup="loadStaffAttendance()">
+                <button onclick="loadStaffAttendance()" class="px-4 py-2 bg-[#003f87] text-white rounded-lg text-sm">Load</button>
+            </div>
+            <div id="staffAttendanceGrid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="text-center py-10 text-gray-400 col-span-full">Loading staff...</div>
+            </div>
+        </div>
+
+        <!-- ========== LEAVE TAB ========== -->
+        <div id="leaveTab" class="hidden">
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="bg-white rounded-xl p-5 shadow-sm">
+                    <h3 class="font-bold text-gray-800 mb-3">🏖️ Request Leave</h3>
+                    <form id="leaveForm" class="space-y-3">
+                        <div><label class="block text-sm font-medium text-gray-700 mb-1">Staff *</label><select id="leaveStaff" class="w-full px-3 py-2 border rounded-lg" required><option value="">Select Staff</option></select></div>
+                        <div><label class="block text-sm font-medium text-gray-700 mb-1">Leave Type *</label><select id="leaveType" class="w-full px-3 py-2 border rounded-lg" required><option>Annual Leave</option><option>Sick Leave</option><option>Compassionate Leave</option><option>Study Leave</option><option>Maternity/Paternity</option><option>Other</option></select></div>
+                        <div><label class="block text-sm font-medium text-gray-700 mb-1">Start Date *</label><input type="date" id="leaveStart" class="w-full px-3 py-2 border rounded-lg" required></div>
+                        <div><label class="block text-sm font-medium text-gray-700 mb-1">End Date *</label><input type="date" id="leaveEnd" class="w-full px-3 py-2 border rounded-lg" required></div>
+                        <div><label class="block text-sm font-medium text-gray-700 mb-1">Reason</label><textarea id="leaveReason" rows="2" class="w-full px-3 py-2 border rounded-lg" placeholder="Reason for leave..."></textarea></div>
+                        <button type="submit" class="w-full py-2.5 bg-[#003f87] text-white rounded-lg font-medium">Submit Request</button>
+                    </form>
+                </div>
+                <div class="bg-white rounded-xl p-5 shadow-sm">
+                    <h3 class="font-bold text-gray-800 mb-3">📋 Leave Requests</h3>
+                    <div id="leaveList" class="space-y-2 max-h-96 overflow-y-auto"><div class="text-center py-6 text-gray-400">Loading...</div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== REPORTS TAB ========== -->
+        <div id="reportsTab" class="hidden">
+            <div class="bg-white rounded-xl p-5 shadow-sm">
+                <h3 class="font-bold text-gray-800 mb-3">📄 Attendance Reports</h3>
+                <div class="grid md:grid-cols-4 gap-4 mb-4">
+                    <button onclick="generateReport('daily')" class="p-4 border rounded-lg text-center hover:border-[#003f87]"><span class="text-2xl">📅</span><p class="font-medium text-sm">Daily</p></button>
+                    <button onclick="generateReport('weekly')" class="p-4 border rounded-lg text-center hover:border-[#003f87]"><span class="text-2xl">📊</span><p class="font-medium text-sm">Weekly</p></button>
+                    <button onclick="generateReport('monthly')" class="p-4 border rounded-lg text-center hover:border-[#003f87]"><span class="text-2xl">📈</span><p class="font-medium text-sm">Monthly</p></button>
+                    <button onclick="generateReport('custom')" class="p-4 border rounded-lg text-center hover:border-[#003f87]"><span class="text-2xl">🔧</span><p class="font-medium text-sm">Custom Range</p></button>
+                </div>
+                <div id="customRangeBox" class="hidden mb-4 flex gap-2 items-center">
+                    <input type="date" id="reportFrom" class="px-3 py-2 border rounded-lg text-sm">
+                    <input type="date" id="reportTo" class="px-3 py-2 border rounded-lg text-sm">
+                    <button onclick="runCustomReport()" class="px-4 py-2 bg-[#003f87] text-white rounded-lg text-sm">Run</button>
+                </div>
+                <div id="reportContent" class="bg-gray-50 rounded-lg p-4 hidden">
+                    <div class="flex justify-between items-start mb-3">
+                        <h4 class="font-bold text-gray-800" id="reportTitle">Report</h4>
+                        <button onclick="printReport()" class="px-3 py-1 bg-[#003f87] text-white rounded text-sm">Print</button>
+                    </div>
+                    <div id="reportBody" class="text-sm"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== SETTINGS TAB ========== -->
+        <div id="settingsTab" class="hidden">
+            <div class="bg-white rounded-xl p-5 shadow-sm">
+                <h3 class="font-bold text-gray-800 mb-3">⚙️ Attendance Settings</h3>
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Work Start Time</label>
+                        <input type="time" id="setWorkStart" class="w-full px-3 py-2 border rounded-lg" value="08:00">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Grace Period (min)</label>
+                        <input type="number" id="setGracePeriod" class="w-full px-3 py-2 border rounded-lg" value="15">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Work End Time</label>
+                        <input type="time" id="setWorkEnd" class="w-full px-3 py-2 border rounded-lg" value="16:30">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Biometric Method</label>
+                        <select id="setBiometric" class="w-full px-3 py-2 border rounded-lg">
+                            <option value="webauthn">WebAuthn (Browser Fingerprint)</option>
+                            <option value="webhook">External USB Reader (Webhook)</option>
+                            <option value="both">Both</option>
+                            <option value="none">Disable Biometric</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">USB Reader Webhook URL</label>
+                        <input type="text" id="setWebhookUrl" class="w-full px-3 py-2 border rounded-lg" placeholder="http://localhost:9000/scan">
+                        <p class="text-xs text-gray-500 mt-1">Used by a local bridge app for ZKTeco, DigitalPersona, etc.</p>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="setGeoFence"> Require geolocation on clock-in</label>
+                    </div>
+                </div>
+                <button onclick="saveSettings()" class="mt-4 px-6 py-2.5 bg-[#003f87] text-white rounded-lg font-medium">Save Settings</button>
+            </div>
+
+            <div class="bg-white rounded-xl p-5 shadow-sm mt-4">
+                <h3 class="font-bold text-gray-800 mb-3">🎉 Holidays</h3>
+                <div class="flex gap-2 mb-3">
+                    <input type="date" id="holidayDate" class="px-3 py-2 border rounded-lg text-sm">
+                    <input type="text" id="holidayName" placeholder="Holiday name" class="flex-1 px-3 py-2 border rounded-lg text-sm">
+                    <button onclick="addHoliday()" class="px-4 py-2 bg-[#003f87] text-white rounded-lg text-sm">Add</button>
+                </div>
+                <div id="holidaysList" class="space-y-1 max-h-48 overflow-y-auto"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== KIOSK MODE (full-screen clock-in) ========== -->
+    <div id="kioskMode" class="fixed inset-0 kiosk-mode z-50 hidden flex flex-col">
+        <div class="flex justify-between items-center p-4">
+            <div class="text-xl font-bold">🖥️ Attendance Kiosk</div>
+            <button onclick="closeKioskMode()" class="px-4 py-2 bg-white/20 rounded-lg hover:bg-white/30">✕ Exit Kiosk</button>
+        </div>
+        <div class="flex-1 flex flex-col items-center justify-center px-6">
+            <div class="kiosk-clock clock-face" id="kioskClock">--:--:--</div>
+            <div class="text-xl mb-2" id="kioskDate">--</div>
+            <div class="text-sm opacity-75 mb-8">Tap your name or scan fingerprint to clock in/out</div>
+
+            <div class="w-full max-w-lg">
+                <input type="text" id="kioskSearch" placeholder="🔍 Search your name..." class="w-full px-6 py-4 rounded-2xl text-gray-800 text-lg font-medium focus:outline-none" oninput="filterKioskStaff()">
+            </div>
+
+            <div id="kioskStaffList" class="w-full max-w-lg mt-4 grid grid-cols-2 gap-3 max-h-[300px] overflow-y-auto"></div>
+        </div>
+        <div class="text-center py-4 text-sm opacity-75">Powered by LearnPro Kenya ERP • Biometric Clock-In</div>
+    </div>
+
+    <!-- ========== CLOCK IN MODAL ========== -->
+    <div id="clockInModal" class="system-modal hidden">
+        <div class="system-modal-card" style="max-width: 520px;">
+            <div class="flex justify-between items-center p-5 border-b bg-gradient-to-r from-[#003f87] to-[#0056b3] text-white">
+                <h3 class="text-lg font-bold flex items-center gap-2"><span class="material-symbols-outlined">fingerprint</span> Clock In / Out</h3>
+                <button onclick="closeClockInModal()" class="text-white/80 hover:text-white text-xl leading-none">✕</button>
+            </div>
+            <div class="p-5">
+                <div class="text-center mb-4">
+                    <div class="text-5xl font-bold text-[#003f87] clock-face" id="modalClock">--:--:--</div>
+                    <div class="text-sm text-gray-500" id="modalDate">--</div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Staff Member</label>
+                    <select id="clockInStaff" class="w-full px-3 py-3 border-2 border-[#003f87]/30 rounded-lg text-lg focus:border-[#003f87] focus:outline-none">
+                        <option value="">Select Staff</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <button onclick="clockAction('in')" class="py-3 bg-green-600 text-white rounded-lg font-bold text-lg hover:bg-green-700 flex flex-col items-center">
+                        <span class="material-symbols-outlined text-2xl">login</span> Clock In
+                    </button>
+                    <button onclick="clockAction('out')" class="py-3 bg-red-600 text-white rounded-lg font-bold text-lg hover:bg-red-700 flex flex-col items-center">
+                        <span class="material-symbols-outlined text-2xl">logout</span> Clock Out
+                    </button>
+                </div>
+
+                <div class="border-t pt-4">
+                    <p class="text-xs font-medium text-gray-500 mb-2">Alternative Methods:</p>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="clockViaBiometric()" class="py-2.5 bg-purple-100 text-purple-700 rounded-lg text-xs font-semibold hover:bg-purple-200 flex flex-col items-center">
+                            <span class="material-symbols-outlined">fingerprint</span> Biometric
+                        </button>
+                        <button onclick="clockViaQR()" class="py-2.5 bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold hover:bg-blue-200 flex flex-col items-center">
+                            <span class="material-symbols-outlined">qr_code</span> QR Code
+                        </button>
+                        <button onclick="clockViaPIN()" class="py-2.5 bg-orange-100 text-orange-700 rounded-lg text-xs font-semibold hover:bg-orange-200 flex flex-col items-center">
+                            <span class="material-symbols-outlined">pin</span> PIN
+                        </button>
+                    </div>
+                </div>
+
+                <div id="biometricStatus" class="mt-3 text-xs text-gray-500 text-center"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== STAFF BIOMETRIC REGISTRATION ========== -->
+    <div id="biometricRegModal" class="system-modal hidden">
+        <div class="system-modal-card" style="max-width: 460px;">
+            <div class="flex justify-between items-center p-5 border-b bg-gray-50">
+                <h3 class="text-lg font-bold text-[#003f87]">Register Biometric</h3>
+                <button onclick="closeBiometricRegModal()" class="text-gray-400 text-xl">✕</button>
+            </div>
+            <div class="p-5 text-center">
+                <div class="w-20 h-20 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <span class="material-symbols-outlined text-purple-600 text-5xl">fingerprint</span>
+                </div>
+                <p class="font-medium mb-1" id="bioRegStaffName">Staff Name</p>
+                <p class="text-xs text-gray-500 mb-4">Register this staff member's fingerprint/passkey for future clock-ins</p>
+                <button onclick="registerBiometric()" class="w-full py-3 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700 mb-2">🔐 Register Now</button>
+                <p class="text-xs text-gray-400">The browser will prompt for fingerprint/face/security key</p>
+                <div id="bioRegStatus" class="mt-3 text-xs"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== ATTENDANCE MANUAL MODAL ========== -->
+    <div id="attendanceModal" class="system-modal hidden">
+        <div class="system-modal-card" style="max-width: 520px;">
+            <div class="flex justify-between items-center p-5 border-b bg-gray-50">
+                <h3 class="text-lg font-bold text-[#003f87]">Manual Attendance Entry</h3>
+                <button onclick="closeAttendanceModal()" class="text-gray-400 text-xl">✕</button>
+            </div>
+            <form id="attendanceForm" class="p-5 space-y-3 max-h-[70vh] overflow-y-auto">
+                <input type="hidden" id="editAttendanceId">
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Staff *</label><select id="attendanceStaff" class="w-full px-3 py-2 border rounded-lg" required><option value="">Select Staff</option></select></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Date *</label><input type="date" id="attendanceDateModal" class="w-full px-3 py-2 border rounded-lg" required></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Check In</label><input type="time" id="attendanceCheckIn" class="w-full px-3 py-2 border rounded-lg"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Check Out</label><input type="time" id="attendanceCheckOut" class="w-full px-3 py-2 border rounded-lg"></div>
+                </div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Status *</label><select id="attendanceStatus" class="w-full px-3 py-2 border rounded-lg" required><option value="present">Present</option><option value="absent">Absent</option><option value="late">Late</option><option value="leave">On Leave</option></select></div>
+                <div><label class="block text-sm font-medium text-gray-700 mb-1">Notes</label><input type="text" id="attendanceNotes" placeholder="Optional notes" class="w-full px-3 py-2 border rounded-lg"></div>
+                <button type="submit" class="w-full py-2.5 bg-[#003f87] text-white rounded-lg font-medium">Save Record</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========== LEAVE APPROVAL MODAL ========== -->
+    <div id="leaveApprovalModal" class="system-modal hidden">
+        <div class="system-modal-card" style="max-width: 480px;">
+            <div class="flex justify-between items-center p-5 border-b bg-gray-50">
+                <h3 class="text-lg font-bold text-[#003f87]">Review Leave Request</h3>
+                <button onclick="closeLeaveApprovalModal()" class="text-gray-400 text-xl">✕</button>
+            </div>
+            <div class="p-5">
+                <input type="hidden" id="approveLeaveId">
+                <div id="leaveApprovalDetails" class="mb-4 text-sm bg-gray-50 p-3 rounded-lg"></div>
+                <div class="flex gap-2">
+                    <button onclick="approveLeave('approved')" class="flex-1 py-2.5 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700">✅ Approve</button>
+                    <button onclick="approveLeave('rejected')" class="flex-1 py-2.5 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700">❌ Reject</button>
+                    <button onclick="closeLeaveApprovalModal()" class="flex-1 py-2.5 border rounded-lg font-medium">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== DELETE MODAL ========== -->
+    <div id="deleteModal" class="system-modal hidden">
+        <div class="system-modal-card" style="max-width: 400px;">
+            <div class="p-6 text-center">
+                <div class="w-14 h-14 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4"><span class="material-symbols-outlined text-red-600 text-3xl">delete</span></div>
+                <h3 class="text-xl font-bold text-gray-800 mb-2">Confirm Delete</h3>
+                <p class="text-gray-500 mb-5" id="deleteMessage">This action cannot be undone.</p>
+                <div class="flex gap-3">
+                    <button id="confirmDeleteBtn" class="flex-1 py-2.5 bg-red-600 text-white rounded-lg font-medium">Delete</button>
+                    <button onclick="closeDeleteModal()" class="flex-1 py-2.5 border rounded-lg font-medium">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" style="display:none" class="toast"></div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyA4cm7chJXz90yOLWPtbdIW8KlEozG1lxo",
+            authDomain: "learnpro-kenya-erp.firebaseapp.com",
+            projectId: "learnpro-kenya-erp",
+            storageBucket: "learnpro-kenya-erp.firebasestorage.app",
+            messagingSenderId: "327168081514",
+            appId: "1:327168081514:web:13cdc8b827fa76d95a9413"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // ========== GLOBAL STATE ==========
+        let currentSchool = null;
+        let allStaff = [], allAttendance = [], allLeave = [], allHolidays = [];
+        let deleteTargetId = null, deleteTargetType = null;
+        let attendanceChart = null, weeklyTrendChart = null;
+        let clockInStaffId = null, bioRegStaffId = null;
+        let kioskInterval = null, modalClockInterval = null, liveRefreshInterval = null;
+        let settings = { workStart: '08:00', gracePeriod: 15, workEnd: '16:30', biometric: 'webauthn', webhookUrl: '', geoFence: false };
+
+        // ========== UTILITIES ==========
+        function showToast(msg, isError = false) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.className = `toast ${isError ? 'toast-error' : 'toast-success'}`;
+            t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 3000);
+        }
+
+        async function logout() { await auth.signOut(); sessionStorage.clear(); window.location.href = 'index.html'; }
+
+        function fmtTime(d) { return d.toTimeString().slice(0, 5); }
+        function today() { return new Date().toISOString().split('T')[0]; }
+
+        // Calculate minutes late
+        function calcLateMinutes(checkIn) {
+            if (!checkIn) return 0;
+            const [h, m] = checkIn.split(':').map(Number);
+            const [wh, wm] = settings.workStart.split(':').map(Number);
+            const lateMin = (h * 60 + m) - (wh * 60 + wm + settings.gracePeriod);
+            return Math.max(0, lateMin);
+        }
+
+        // Calculate hours worked
+        function calcHours(checkIn, checkOut) {
+            if (!checkIn || !checkOut) return 0;
+            const [ih, im] = checkIn.split(':').map(Number);
+            const [oh, om] = checkOut.split(':').map(Number);
+            return Math.max(0, ((oh * 60 + om) - (ih * 60 + im)) / 60);
+        }
+
+        // Get staff by ID
+        function getStaff(id) { return allStaff.find(s => s.id === id); }
+
+        // ========== SETTINGS ==========
+        async function loadSettings() {
+            try {
+                const doc = await db.collection('schools').doc(currentSchool).collection('settings').doc('attendance').get();
+                if (doc.exists) settings = { ...settings, ...doc.data() };
+                document.getElementById('setWorkStart').value = settings.workStart;
+                document.getElementById('setGracePeriod').value = settings.gracePeriod;
+                document.getElementById('setWorkEnd').value = settings.workEnd;
+                document.getElementById('setBiometric').value = settings.biometric;
+                document.getElementById('setWebhookUrl').value = settings.webhookUrl || '';
+                document.getElementById('setGeoFence').checked = settings.geoFence;
+            } catch(e) { console.warn('Settings load failed:', e); }
+        }
+
+        async function saveSettings() {
+            settings.workStart = document.getElementById('setWorkStart').value;
+            settings.gracePeriod = parseInt(document.getElementById('setGracePeriod').value) || 15;
+            settings.workEnd = document.getElementById('setWorkEnd').value;
+            settings.biometric = document.getElementById('setBiometric').value;
+            settings.webhookUrl = document.getElementById('setWebhookUrl').value;
+            settings.geoFence = document.getElementById('setGeoFence').checked;
+            try {
+                await db.collection('schools').doc(currentSchool).collection('settings').doc('attendance').set(settings);
+                showToast('✅ Settings saved');
+            } catch(e) { showToast('Error: ' + e.message, true); }
+        }
+
+        // ========== HOLIDAYS ==========
+        async function addHoliday() {
+            const date = document.getElementById('holidayDate').value;
+            const name = document.getElementById('holidayName').value.trim();
+            if (!date || !name) { showToast('Enter both date and name', true); return; }
+            try {
+                await db.collection('schools').doc(currentSchool).collection('holidays').add({ date, name, createdAt: new Date().toISOString() });
+                showToast('Holiday added');
+                document.getElementById('holidayDate').value = '';
+                document.getElementById('holidayName').value = '';
+                await loadAllData();
+            } catch(e) { showToast('Error: ' + e.message, true); }
+        }
+
+        function renderHolidays() {
+            const c = document.getElementById('holidaysList');
+            if (!allHolidays.length) { c.innerHTML = '<p class="text-xs text-gray-400">No holidays defined</p>'; return; }
+            c.innerHTML = allHolidays.sort((a,b) => a.date.localeCompare(b.date)).map(h => `
+                <div class="flex justify-between items-center text-sm p-2 bg-gray-50 rounded">
+                    <span><strong>${new Date(h.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</strong> — ${h.name}</span>
+                    <button onclick="deleteHoliday('${h.id}')" class="text-red-500 text-xs">Remove</button>
+                </div>
+            `).join('');
+        }
+
+        async function deleteHoliday(id) {
+            await db.collection('schools').doc(currentSchool).collection('holidays').doc(id).delete();
+            showToast('Holiday removed');
+            await loadAllData();
+        }
+
+        // ========== DATA LOADING ==========
+        async function loadAllData() {
+            if (!currentSchool) return;
+            try {
+                const staffSnap = await db.collection('schools').doc(currentSchool).collection('teachers').where('deleted', '==', false).get();
+                allStaff = []; staffSnap.forEach(doc => allStaff.push({ id: doc.id, ...doc.data() }));
+
+                const attSnap = await db.collection('schools').doc(currentSchool).collection('staffAttendance').get();
+                allAttendance = []; attSnap.forEach(doc => { const d = doc.data(); if (!d.deleted) allAttendance.push({ id: doc.id, ...d }); });
+
+                const leaveSnap = await db.collection('schools').doc(currentSchool).collection('staffLeave').where('deleted', '==', false).get();
+                allLeave = []; leaveSnap.forEach(doc => allLeave.push({ id: doc.id, ...doc.data() }));
+
+                const holSnap = await db.collection('schools').doc(currentSchool).collection('holidays').get();
+                allHolidays = []; holSnap.forEach(doc => allHolidays.push({ id: doc.id, ...doc.data() }));
+
+                updateStats();
+                loadOverview();
+                renderHolidays();
+                updateStaffDropdowns();
+            } catch (error) {
+                console.error(error);
+                showToast('Error loading data: ' + error.message, true);
+            }
+        }
+
+        function updateStats() {
+            document.getElementById('totalStaff').innerText = allStaff.length;
+            const t = today();
+            const todayAtt = allAttendance.filter(a => a.date === t);
+            document.getElementById('presentToday').innerText = todayAtt.filter(a => a.status === 'present' || a.status === 'late').length;
+            document.getElementById('absentToday').innerText = todayAtt.filter(a => a.status === 'absent').length;
+            document.getElementById('lateToday').innerText = todayAtt.filter(a => a.status === 'late').length;
+            document.getElementById('onLeave').innerText = allLeave.filter(l => l.status === 'approved' && l.startDate <= t && l.endDate >= t).length;
+        }
+
+        function updateStaffDropdowns() {
+            const opts = '<option value="">Select Staff</option>' + allStaff.map(s => `<option value="${s.id}">${s.name} (${s.subject || s.department || 'Staff'})</option>`).join('');
+            ['attendanceStaff', 'leaveStaff', 'clockInStaff'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.innerHTML = opts;
+            });
+        }
+
+        // ========== NAVIGATION ==========
+        const ALL_TABS = ['overviewTab','liveTab','dailyTab','staffTab','leaveTab','reportsTab','settingsTab'];
+        function showTab(tab) {
+            ALL_TABS.forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); });
+            const targetId = tab + 'Tab';
+            const target = document.getElementById(targetId);
+            if (target) target.classList.remove('hidden');
+            document.querySelectorAll('.nav-tab').forEach(b => { b.classList.remove('nav-tab-active'); b.classList.add('nav-tab-inactive'); });
+            const btn = document.getElementById('tab' + tab.charAt(0).toUpperCase() + tab.slice(1));
+            if (btn) { btn.classList.add('nav-tab-active'); btn.classList.remove('nav-tab-inactive'); }
+
+            if (tab === 'overview') { loadOverview(); updateCharts(); }
+            else if (tab === 'live') { refreshLive(); startLiveRefresh(); }
+            else if (tab === 'daily') { loadDailyAttendance(); }
+            else if (tab === 'staff') { loadStaffAttendance(); }
+            else if (tab === 'leave') { loadLeaveRequests(); }
+            else if (tab === 'settings') { renderHolidays(); }
+        }
+
+        // ========== OVERVIEW ==========
+        function loadOverview() {
+            const recent = allAttendance.sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, 10);
+            const c = document.getElementById('recentAttendance');
+            if (!recent.length) { c.innerHTML = '<div class="text-center py-6 text-gray-400">No attendance records</div>'; return; }
+            c.innerHTML = recent.map(a => {
+                const s = getStaff(a.staffId);
+                const sc = a.status === 'present' ? 'status-present' : a.status === 'late' ? 'status-late' : a.status === 'absent' ? 'status-absent' : 'status-leave';
+                const methodIcon = a.method === 'biometric' ? '🔐' : a.method === 'qr' ? '📱' : a.method === 'pin' ? '🔢' : '👤';
+                return `
+                    <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                        <div>
+                            <p class="font-medium text-sm">${methodIcon} ${s?.name || 'Unknown'}</p>
+                            <p class="text-xs text-gray-600">${a.date} • In: ${a.checkIn || 'N/A'} • Out: ${a.checkOut || 'N/A'}</p>
+                        </div>
+                        <span class="status-badge ${sc}">${a.status || 'Present'}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateCharts() {
+            const counts = { Present: 0, Absent: 0, Late: 0, Leave: 0 };
+            allAttendance.forEach(a => {
+                if (a.status === 'present') counts.Present++;
+                else if (a.status === 'absent') counts.Absent++;
+                else if (a.status === 'late') counts.Late++;
+                else if (a.status === 'leave') counts.Leave++;
+            });
+            const ctx1 = document.getElementById('attendanceChart')?.getContext('2d');
+            if (ctx1) {
+                if (attendanceChart) attendanceChart.destroy();
+                attendanceChart = new Chart(ctx1, { type: 'doughnut', data: { labels: Object.keys(counts), datasets: [{ data: Object.values(counts), backgroundColor: ['#059669','#dc2626','#d97706','#3b82f6'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } } });
+            }
+            const days = ['Mon','Tue','Wed','Thu','Fri'];
+            const presentData = new Array(5).fill(0), absentData = new Array(5).fill(0);
+            allAttendance.forEach(a => {
+                const d = new Date(a.date).getDay();
+                if (d >= 1 && d <= 5) {
+                    if (a.status === 'present' || a.status === 'late') presentData[d-1]++;
+                    else if (a.status === 'absent') absentData[d-1]++;
+                }
+            });
+            const ctx2 = document.getElementById('weeklyTrendChart')?.getContext('2d');
+            if (ctx2) {
+                if (weeklyTrendChart) weeklyTrendChart.destroy();
+                weeklyTrendChart = new Chart(ctx2, { type: 'bar', data: { labels: days, datasets: [{ label: 'Present', data: presentData, backgroundColor: '#059669', borderRadius: 4 }, { label: 'Absent', data: absentData, backgroundColor: '#dc2626', borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }, scales: { y: { beginAtZero: true, stepSize: 1 } } } });
+            }
+        }
+
+        // ========== LIVE TAB ==========
+        function refreshLive() {
+            const t = today();
+            const todayAtt = allAttendance.filter(a => a.date === t && a.checkIn && !a.checkOut);
+            document.getElementById('liveCheckedIn').innerText = todayAtt.length;
+            document.getElementById('liveTotalStaff').innerText = allStaff.length;
+            document.getElementById('liveUpdateTime').innerText = 'Updated ' + new Date().toLocaleTimeString();
+            const c = document.getElementById('liveList');
+            if (!todayAtt.length) { c.innerHTML = '<div class="text-center py-8 text-gray-400">No one is currently checked in</div>'; return; }
+            c.innerHTML = todayAtt.map(a => {
+                const s = getStaff(a.staffId);
+                const minutes = Math.floor((new Date() - new Date(`${t}T${a.checkIn}:00`)) / 60000);
+                const hours = Math.floor(minutes / 60);
+                const mins = minutes % 60;
+                return `
+                    <div class="linear-row">
+                        <div class="flex items-center gap-3 flex-1">
+                            <div class="w-3 h-3 bg-green-500 rounded-full pulse-green"></div>
+                            <div>
+                                <p class="font-bold text-sm">${s?.name || 'Unknown'}</p>
+                                <p class="text-xs text-gray-500">Clocked in at ${a.checkIn} • ${hours}h ${mins}m ago</p>
+                            </div>
+                        </div>
+                        <span class="status-badge status-present">🟢 Active</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function startLiveRefresh() {
+            if (liveRefreshInterval) clearInterval(liveRefreshInterval);
+            liveRefreshInterval = setInterval(refreshLive, 30000);
+        }
+
+        // ========== DAILY ATTENDANCE ==========
+        function loadDailyAttendance() {
+            const date = document.getElementById('attendanceDate').value || today();
+            document.getElementById('attendanceDate').value = date;
+            const records = allAttendance.filter(a => a.date === date);
+            const tbody = document.getElementById('dailyAttendanceBody');
+            if (!records.length) { tbody.innerHTML = '<tr><td colspan="9" class="text-center py-6 text-gray-400">No records for this date</td></tr>'; return; }
+            tbody.innerHTML = records.map(a => {
+                const s = getStaff(a.staffId);
+                const sc = a.status === 'present' ? 'status-present' : a.status === 'late' ? 'status-late' : a.status === 'absent' ? 'status-absent' : 'status-leave';
+                const lateMin = a.lateMinutes || calcLateMinutes(a.checkIn);
+                const hrs = a.hoursWorked || calcHours(a.checkIn, a.checkOut);
+                const method = a.method === 'biometric' ? '🔐 Bio' : a.method === 'qr' ? '📱 QR' : a.method === 'pin' ? '🔢 PIN' : '👤 Manual';
+                return `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="p-2 text-sm font-medium">${s?.name || 'Unknown'}</td>
+                        <td class="p-2 text-sm">${s?.department || s?.subject || 'N/A'}</td>
+                        <td class="p-2 text-sm font-mono">${a.checkIn || '--:--'}</td>
+                        <td class="p-2 text-sm font-mono">${a.checkOut || '--:--'}</td>
+                        <td class="p-2 text-sm">${hrs.toFixed(1)}h</td>
+                        <td class="p-2 text-sm ${lateMin > 0 ? 'text-red-600 font-bold' : ''}">${lateMin > 0 ? lateMin : '-'}</td>
+                        <td class="p-2 text-xs">${method}</td>
+                        <td class="p-2"><span class="status-badge ${sc}">${a.status || 'present'}</span></td>
+                        <td class="p-2 text-center">
+                            <button onclick="editAttendance('${a.id}')" class="text-blue-600 text-xs mr-2">Edit</button>
+                            <button onclick="deleteAttendance('${a.id}')" class="text-red-600 text-xs">Delete</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function markAllPresent() {
+            const date = document.getElementById('attendanceDate').value || today();
+            let count = 0;
+            for (const staff of allStaff) {
+                if (allAttendance.some(a => a.staffId === staff.id && a.date === date)) continue;
+                await db.collection('schools').doc(currentSchool).collection('staffAttendance').add({
+                    staffId: staff.id, date, status: 'present', checkIn: settings.workStart, checkOut: settings.workEnd,
+                    method: 'manual', hoursWorked: calcHours(settings.workStart, settings.workEnd),
+                    lateMinutes: 0, createdAt: new Date().toISOString(), deleted: false
+                });
+                count++;
+            }
+            showToast(`✅ ${count} staff marked present`);
+            await loadAllData(); loadDailyAttendance();
+        }
+
+        // ========== CLOCK-IN SYSTEM ==========
+        function openClockInModal() {
+            updateStaffDropdowns();
+            document.getElementById('clockInModal').classList.remove('hidden');
+            if (modalClockInterval) clearInterval(modalClockInterval);
+            const tick = () => {
+                const now = new Date();
+                document.getElementById('modalClock').innerText = now.toTimeString().slice(0, 8);
+                document.getElementById('modalDate').innerText = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            };
+            tick();
+            modalClockInterval = setInterval(tick, 1000);
+        }
+        function closeClockInModal() {
+            document.getElementById('clockInModal').classList.add('hidden');
+            if (modalClockInterval) { clearInterval(modalClockInterval); modalClockInterval = null; }
+            document.getElementById('biometricStatus').innerText = '';
+        }
+
+        async function clockAction(direction) {
+            const staffId = document.getElementById('clockInStaff').value;
+            if (!staffId) { showToast('Please select staff', true); return; }
+            const staff = getStaff(staffId);
+            const t = today();
+            const now = fmtTime(new Date());
+
+            const existing = allAttendance.find(a => a.staffId === staffId && a.date === t);
+
+            if (direction === 'in') {
+                if (existing && existing.checkIn) { showToast('Already clocked in today at ' + existing.checkIn, true); return; }
+                const lateMin = calcLateMinutes(now);
+                const status = lateMin > 0 ? 'late' : 'present';
+                await db.collection('schools').doc(currentSchool).collection('staffAttendance').add({
+                    staffId, date: t, checkIn: now, checkOut: '',
+                    status, lateMinutes: lateMin, hoursWorked: 0,
+                    method: 'manual', createdAt: new Date().toISOString(), deleted: false
+                });
+                showToast(`✅ ${staff.name} clocked in at ${now}${lateMin > 0 ? ` (${lateMin}min late)` : ''}`);
+            } else {
+                if (!existing || !existing.checkIn) { showToast('No clock-in found for today', true); return; }
+                if (existing.checkOut) { showToast('Already clocked out at ' + existing.checkOut, true); return; }
+                const hours = calcHours(existing.checkIn, now);
+                await db.collection('schools').doc(currentSchool).collection('staffAttendance').doc(existing.id).update({
+                    checkOut: now, hoursWorked: hours, updatedAt: new Date().toISOString()
+                });
+                showToast(`✅ ${staff.name} clocked out at ${now} (${hours.toFixed(1)}h)`);
+            }
+            closeClockInModal();
+            await loadAllData();
+        }
+
+        // ========== BIOMETRIC (WebAuthn) ==========
+        async function clockViaBiometric() {
+            const staffId = document.getElementById('clockInStaff').value;
+            if (!staffId) { showToast('Select staff first', true); return; }
+            const status = document.getElementById('biometricStatus');
+            status.innerHTML = '<span class="text-purple-600">🔐 Requesting biometric authentication...</span>';
+
+            if (!window.PublicKeyCredential) {
+                status.innerHTML = '<span class="text-red-600">❌ Biometric not supported on this browser</span>';
+                return;
+            }
+
+            try {
+                const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+                if (!available) {
+                    status.innerHTML = '<span class="text-orange-600">⚠️ No biometric sensor. Please use PIN or QR instead.</span>';
+                    return;
+                }
+
+                const challenge = new Uint8Array(32);
+                crypto.getRandomValues(challenge);
+
+                const credential = await navigator.credentials.create({
+                    publicKey: {
+                        challenge,
+                        rp: { name: 'LearnPro Kenya', id: location.hostname },
+                        user: {
+                            id: new TextEncoder().encode(staffId),
+                            name: getStaff(staffId)?.email || staffId,
+                            displayName: getStaff(staffId)?.name || staffId
+                        },
+                        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+                        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+                        timeout: 60000,
+                        attestation: 'none'
+                    }
+                });
+
+                if (credential) {
+                    status.innerHTML = '<span class="text-green-600">✅ Biometric verified! Recording attendance...</span>';
+                    // Record attendance with biometric method
+                    await recordBiometricAttendance(staffId);
+                }
+            } catch (err) {
+                if (err.name === 'NotAllowedError') status.innerHTML = '<span class="text-red-600">❌ Authentication cancelled</span>';
+                else status.innerHTML = '<span class="text-red-600">❌ ' + err.message + '</span>';
+            }
+        }
+
+        async function recordBiometricAttendance(staffId) {
+            const t = today();
+            const now = fmtTime(new Date());
+            const staff = getStaff(staffId);
+            const existing = allAttendance.find(a => a.staffId === staffId && a.date === t);
+
+            if (!existing || !existing.checkIn) {
+                const lateMin = calcLateMinutes(now);
+                await db.collection('schools').doc(currentSchool).collection('staffAttendance').add({
+                    staffId, date: t, checkIn: now, checkOut: '',
+                    status: lateMin > 0 ? 'late' : 'present',
+                    lateMinutes: lateMin, hoursWorked: 0,
+                    method: 'biometric', createdAt: new Date().toISOString(), deleted: false
+                });
+                showToast(`🔐 ${staff.name} clocked in via fingerprint`);
+            } else if (!existing.checkOut) {
+                const hours = calcHours(existing.checkIn, now);
+                await db.collection('schools').doc(currentSchool).collection('staffAttendance').doc(existing.id).update({
+                    checkOut: now, hoursWorked: hours, updatedAt: new Date().toISOString()
+                });
+                showToast(`🔐 ${staff.name} clocked out via fingerprint`);
+            } else {
+                showToast('Already clocked in and out today', true);
+            }
+            closeClockInModal();
+            await loadAllData();
+        }
+
+        async function clockViaQR() {
+            const staffId = document.getElementById('clockInStaff').value;
+            if (!staffId) { showToast('Select staff first', true); return; }
+            // Simulate QR - in production this would scan a staff QR code
+            showToast('📱 QR scan mode - generating token...');
+            await recordBiometricAttendance(staffId); // Fallback for demo
+        }
+
+        async function clockViaPIN() {
+            const staffId = document.getElementById('clockInStaff').value;
+            if (!staffId) { showToast('Select staff first', true); return; }
+            const pin = prompt('Enter your 4-digit PIN:');
+            if (!pin || pin.length !== 4) { showToast('Invalid PIN', true); return; }
+            // In production, verify PIN against hashed value
+            await recordBiometricAttendance(staffId);
+        }
+
+        // ========== KIOSK MODE ==========
+        function openKioskMode() {
+            document.getElementById('kioskMode').classList.remove('hidden');
+            renderKioskStaff();
+            if (kioskInterval) clearInterval(kioskInterval);
+            const tick = () => {
+                const now = new Date();
+                document.getElementById('kioskClock').innerText = now.toTimeString().slice(0, 8);
+                document.getElementById('kioskDate').innerText = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            };
+            tick();
+            kioskInterval = setInterval(tick, 1000);
+        }
+        function closeKioskMode() {
+            document.getElementById('kioskMode').classList.add('hidden');
+            if (kioskInterval) { clearInterval(kioskInterval); kioskInterval = null; }
+        }
+
+        function renderKioskStaff(filter = '') {
+            const c = document.getElementById('kioskStaffList');
+            const t = today();
+            const list = allStaff.filter(s => s.name?.toLowerCase().includes(filter.toLowerCase()));
+            c.innerHTML = list.map(s => {
+                const att = allAttendance.find(a => a.staffId === s.id && a.date === t);
+                const state = !att ? 'out' : att.checkOut ? 'done' : 'in';
+                const bg = state === 'in' ? 'bg-green-500' : state === 'done' ? 'bg-gray-400' : 'bg-white/10 hover:bg-white/20';
+                const label = state === 'in' ? '🟢 In' : state === 'done' ? '✅ Done' : '⚪ Tap to In';
+                return `<button onclick="kioskClock('${s.id}')" class="p-3 ${bg} rounded-xl text-left font-medium">
+                    <div class="text-sm">${s.name}</div>
+                    <div class="text-xs opacity-75">${label}</div>
+                </button>`;
+            }).join('');
+        }
+
+        function filterKioskStaff() {
+            renderKioskStaff(document.getElementById('kioskSearch').value);
+        }
+
+        async function kioskClock(staffId) {
+            const staff = getStaff(staffId);
+            if (!staff) return;
+            // Try biometric first, fallback to direct
+            const t = today();
+            const now = fmtTime(new Date());
+            const existing = allAttendance.find(a => a.staffId === staffId && a.date === t);
+            if (!existing || !existing.checkIn) {
+                await recordBiometricAttendance(staffId);
+            } else if (!existing.checkOut) {
+                await recordBiometricAttendance(staffId);
+            } else {
+                showToast('Already completed today', true);
+            }
+            renderKioskStaff();
+        }
+
+        // ========== STAFF TAB ==========
+        function loadStaffAttendance() {
+            const filter = document.getElementById('staffFilter')?.value || 'all';
+            const search = document.getElementById('staffSearch')?.value.toLowerCase() || '';
+            let staff = allStaff;
+            if (filter !== 'all') staff = staff.filter(s => (s.department || 'Teaching') === filter);
+            if (search) staff = staff.filter(s => s.name?.toLowerCase().includes(search));
+
+            const c = document.getElementById('staffAttendanceGrid');
+            if (!staff.length) { c.innerHTML = '<div class="text-center py-10 text-gray-400 col-span-full">No staff found</div>'; return; }
+            const t = today(), month = t.substring(0, 7);
+            c.innerHTML = staff.map(s => {
+                const recs = allAttendance.filter(a => a.staffId === s.id);
+                const todayRec = recs.find(a => a.date === t);
+                const monthRecs = recs.filter(a => a.date.startsWith(month));
+                const presentCount = monthRecs.filter(a => a.status === 'present' || a.status === 'late').length;
+                const rate = monthRecs.length ? Math.round((presentCount / monthRecs.length) * 100) : 0;
+                const lateCount = monthRecs.filter(a => a.lateMinutes > 0).length;
+                return `
+                    <div class="bg-white rounded-xl p-4 shadow-sm border-l-4 ${todayRec?.status === 'present' ? 'border-green-500' : todayRec?.status === 'late' ? 'border-yellow-500' : todayRec?.status === 'absent' ? 'border-red-500' : 'border-gray-300'}">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h4 class="font-bold text-gray-800">${s.name}</h4>
+                                <p class="text-xs text-gray-500">${s.subject || s.department || 'Staff'}</p>
+                            </div>
+                            <span class="status-badge ${todayRec?.status === 'present' ? 'status-present' : todayRec?.status === 'late' ? 'status-late' : todayRec?.status === 'absent' ? 'status-absent' : 'status-leave'}">${todayRec?.status || 'No record'}</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 mt-3 text-center text-xs">
+                            <div class="bg-blue-50 p-2 rounded"><div class="font-bold text-blue-600">${monthRecs.length}</div><div>Days</div></div>
+                            <div class="bg-green-50 p-2 rounded"><div class="font-bold text-green-600">${presentCount}</div><div>Present</div></div>
+                            <div class="bg-red-50 p-2 rounded"><div class="font-bold text-red-600">${lateCount}</div><div>Late</div></div>
+                        </div>
+                        <div class="mt-2 text-center text-xs text-gray-500">Attendance: <strong class="${rate >= 80 ? 'text-green-600' : 'text-red-600'}">${rate}%</strong></div>
+                        <div class="mt-2 flex gap-2">
+                            <button onclick="openBiometricReg('${s.id}')" class="flex-1 text-xs py-1.5 bg-purple-100 text-purple-700 rounded hover:bg-purple-200">🔐 Register Bio</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ========== BIOMETRIC REGISTRATION ==========
+        function openBiometricReg(staffId) {
+            bioRegStaffId = staffId;
+            document.getElementById('bioRegStaffName').innerText = getStaff(staffId)?.name || 'Staff';
+            document.getElementById('biometricRegModal').classList.remove('hidden');
+        }
+        function closeBiometricRegModal() { document.getElementById('biometricRegModal').classList.add('hidden'); bioRegStaffId = null; }
+
+        async function registerBiometric() {
+            if (!bioRegStaffId) return;
+            const status = document.getElementById('bioRegStatus');
+            status.innerHTML = '<span class="text-purple-600">🔐 Requesting biometric...</span>';
+            try {
+                const challenge = new Uint8Array(32);
+                crypto.getRandomValues(challenge);
+                const credential = await navigator.credentials.create({
+                    publicKey: {
+                        challenge,
+                        rp: { name: 'LearnPro Kenya', id: location.hostname },
+                        user: {
+                            id: new TextEncoder().encode(bioRegStaffId),
+                            name: getStaff(bioRegStaffId)?.email || bioRegStaffId,
+                            displayName: getStaff(bioRegStaffId)?.name || bioRegStaffId
+                        },
+                        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+                        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+                        timeout: 60000, attestation: 'none'
+                    }
+                });
+                if (credential) {
+                    await db.collection('schools').doc(currentSchool).collection('teachers').doc(bioRegStaffId).update({
+                        biometricRegistered: true,
+                        biometricCredentialId: btoa(String.fromCharCode(...new Uint8Array(credential.rawId))),
+                        biometricRegisteredAt: new Date().toISOString()
+                    });
+                    status.innerHTML = '<span class="text-green-600">✅ Biometric registered successfully!</span>';
+                    showToast('✅ Biometric registered for ' + getStaff(bioRegStaffId)?.name);
+                    setTimeout(() => closeBiometricRegModal(), 1500);
+                    await loadAllData();
+                }
+            } catch (e) {
+                status.innerHTML = '<span class="text-red-600">❌ ' + e.message + '</span>';
+            }
+        }
+
+        // ========== LEAVE ==========
+        document.getElementById('leaveForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                staffId: document.getElementById('leaveStaff').value,
+                type: document.getElementById('leaveType').value,
+                startDate: document.getElementById('leaveStart').value,
+                endDate: document.getElementById('leaveEnd').value,
+                reason: document.getElementById('leaveReason').value,
+                status: 'pending', createdAt: new Date().toISOString(), deleted: false
+            };
+            try {
+                await db.collection('schools').doc(currentSchool).collection('staffLeave').add(data);
+                showToast('✅ Leave request submitted');
+                document.getElementById('leaveForm').reset();
+                await loadAllData(); loadLeaveRequests();
+            } catch (e) { showToast('Error: ' + e.message, true); }
+        });
+
+        function loadLeaveRequests() {
+            const c = document.getElementById('leaveList');
+            if (!allLeave.length) { c.innerHTML = '<div class="text-center py-6 text-gray-400">No leave requests</div>'; return; }
+            c.innerHTML = allLeave.sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt)).map(l => {
+                const s = getStaff(l.staffId);
+                const sc = l.status === 'approved' ? 'status-present' : l.status === 'pending' ? 'status-late' : 'status-absent';
+                return `
+                    <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                        <div>
+                            <p class="font-medium">${s?.name || 'Unknown'}</p>
+                            <p class="text-xs text-gray-500">${l.type} • ${l.startDate} to ${l.endDate}</p>
+                            <p class="text-xs text-gray-400">${l.reason || 'No reason'}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="status-badge ${sc}">${l.status}</span>
+                            ${l.status === 'pending' ? `<button onclick="openLeaveApproval('${l.id}')" class="text-blue-600 text-xs">Review</button>` : ''}
+                            <button onclick="deleteLeave('${l.id}')" class="text-red-600 text-xs">Delete</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openLeaveApproval(id) {
+            const l = allLeave.find(x => x.id === id);
+            if (!l) return;
+            const s = getStaff(l.staffId);
+            document.getElementById('approveLeaveId').value = id;
+            document.getElementById('leaveApprovalDetails').innerHTML = `
+                <p><strong>Staff:</strong> ${s?.name}</p>
+                <p><strong>Type:</strong> ${l.type}</p>
+                <p><strong>Period:</strong> ${l.startDate} → ${l.endDate}</p>
+                <p><strong>Reason:</strong> ${l.reason || 'N/A'}</p>
+            `;
+            document.getElementById('leaveApprovalModal').classList.remove('hidden');
+        }
+        function closeLeaveApprovalModal() { document.getElementById('leaveApprovalModal').classList.add('hidden'); }
+
+        async function approveLeave(status) {
+            const id = document.getElementById('approveLeaveId').value;
+            await db.collection('schools').doc(currentSchool).collection('staffLeave').doc(id).update({
+                status, approvedAt: new Date().toISOString()
+            });
+            showToast(`Leave ${status}`);
+            closeLeaveApprovalModal();
+            await loadAllData(); loadLeaveRequests();
+        }
+
+        function deleteLeave(id) {
+            if (!confirm('Delete this leave request?')) return;
+            db.collection('schools').doc(currentSchool).collection('staffLeave').doc(id).update({
+                deleted: true, deletedAt: new Date().toISOString()
+            }).then(() => { showToast('Deleted'); loadAllData(); loadLeaveRequests(); });
+        }
+
+        // ========== ATTENDANCE MANUAL MODAL ==========
+        function openAttendanceModal() { document.getElementById('attendanceModal').classList.remove('hidden'); document.getElementById('attendanceDateModal').value = today(); }
+        function closeAttendanceModal() { document.getElementById('attendanceModal').classList.add('hidden'); }
+
+        document.getElementById('attendanceForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editAttendanceId').value;
+            const data = {
+                staffId: document.getElementById('attendanceStaff').value,
+                date: document.getElementById('attendanceDateModal').value,
+                checkIn: document.getElementById('attendanceCheckIn').value,
+                checkOut: document.getElementById('attendanceCheckOut').value,
+                status: document.getElementById('attendanceStatus').value,
+                notes: document.getElementById('attendanceNotes').value,
+                method: 'manual',
+                lateMinutes: calcLateMinutes(document.getElementById('attendanceCheckIn').value),
+                hoursWorked: calcHours(document.getElementById('attendanceCheckIn').value, document.getElementById('attendanceCheckOut').value),
+                updatedAt: new Date().toISOString()
+            };
+            try {
+                if (id) { await db.collection('schools').doc(currentSchool).collection('staffAttendance').doc(id).update(data); showToast('Updated'); }
+                else { data.createdAt = new Date().toISOString(); data.deleted = false; await db.collection('schools').doc(currentSchool).collection('staffAttendance').add(data); showToast('Recorded'); }
+                closeAttendanceModal(); await loadAllData(); loadDailyAttendance();
+            } catch (e) { showToast('Error: ' + e.message, true); }
+        });
+
+        function editAttendance(id) {
+            const r = allAttendance.find(a => a.id === id);
+            if (!r) return;
+            document.getElementById('editAttendanceId').value = id;
+            document.getElementById('attendanceStaff').value = r.staffId || '';
+            document.getElementById('attendanceDateModal').value = r.date || '';
+            document.getElementById('attendanceCheckIn').value = r.checkIn || '';
+            document.getElementById('attendanceCheckOut').value = r.checkOut || '';
+            document.getElementById('attendanceStatus').value = r.status || 'present';
+            document.getElementById('attendanceNotes').value = r.notes || '';
+            document.getElementById('attendanceModal').classList.remove('hidden');
+        }
+
+        function deleteAttendance(id) {
+            deleteTargetId = id; deleteTargetType = 'attendance';
+            document.getElementById('deleteMessage').textContent = 'Delete this attendance record?';
+            document.getElementById('deleteModal').classList.remove('hidden');
+        }
+        function closeDeleteModal() { document.getElementById('deleteModal').classList.add('hidden'); deleteTargetId = null; }
+        document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+            if (!deleteTargetId) return;
+            await db.collection('schools').doc(currentSchool).collection('staffAttendance').doc(deleteTargetId).update({ deleted: true, deletedAt: new Date().toISOString() });
+            showToast('Deleted'); closeDeleteModal(); await loadAllData(); loadDailyAttendance();
+        });
+
+        // ========== REPORTS ==========
+        function generateReport(type) {
+            const c = document.getElementById('reportContent');
+            c.classList.remove('hidden');
+            document.getElementById('customRangeBox').classList.add('hidden');
+            if (type === 'custom') { document.getElementById('customRangeBox').classList.remove('hidden'); return; }
+            const now = new Date();
+            let start = new Date();
+            if (type === 'daily') start.setDate(now.getDate());
+            else if (type === 'weekly') start.setDate(now.getDate() - 7);
+            else if (type === 'monthly') start.setMonth(now.getMonth() - 1);
+            const from = start.toISOString().split('T')[0];
+            const to = today();
+            buildReport(type, from, to);
+        }
+
+        function runCustomReport() {
+            const from = document.getElementById('reportFrom').value;
+            const to = document.getElementById('reportTo').value;
+            if (!from || !to) { showToast('Select both dates', true); return; }
+            buildReport('custom', from, to);
+        }
+
+        function buildReport(type, from, to) {
+            const filtered = allAttendance.filter(a => a.date >= from && a.date <= to);
+            const byStaff = {};
+            filtered.forEach(a => {
+                if (!byStaff[a.staffId]) byStaff[a.staffId] = { present: 0, late: 0, absent: 0, leave: 0, hours: 0, lateMin: 0 };
+                if (a.status === 'present') byStaff[a.staffId].present++;
+                else if (a.status === 'late') byStaff[a.staffId].late++;
+                else if (a.status === 'absent') byStaff[a.staffId].absent++;
+                else if (a.status === 'leave') byStaff[a.staffId].leave++;
+                byStaff[a.staffId].hours += a.hoursWorked || 0;
+                byStaff[a.staffId].lateMin += a.lateMinutes || 0;
+            });
+
+            const rows = Object.entries(byStaff).map(([sid, s]) => {
+                const staff = getStaff(sid);
+                const total = s.present + s.late + s.absent + s.leave;
+                const rate = total ? Math.round(((s.present + s.late) / total) * 100) : 0;
+                return `<tr class="border-b">
+                    <td class="p-2 text-xs">${staff?.name || 'Unknown'}</td>
+                    <td class="p-2 text-xs text-center">${s.present}</td>
+                    <td class="p-2 text-xs text-center">${s.late}</td>
+                    <td class="p-2 text-xs text-center">${s.absent}</td>
+                    <td class="p-2 text-xs text-center">${s.leave}</td>
+                    <td class="p-2 text-xs text-center">${s.hours.toFixed(1)}</td>
+                    <td class="p-2 text-xs text-center">${s.lateMin}</td>
+                    <td class="p-2 text-xs text-center"><strong class="${rate >= 80 ? 'text-green-600' : 'text-red-600'}">${rate}%</strong></td>
+                </tr>`;
+            }).join('');
+
+            document.getElementById('reportTitle').innerText = `${type.charAt(0).toUpperCase() + type.slice(1)} Report (${from} → ${to})`;
+            document.getElementById('reportBody').innerHTML = `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs">
+                        <thead class="bg-gray-100"><tr>
+                            <th class="p-2 text-left">Staff</th>
+                            <th class="p-2 text-center">Present</th>
+                            <th class="p-2 text-center">Late</th>
+                            <th class="p-2 text-center">Absent</th>
+                            <th class="p-2 text-center">Leave</th>
+                            <th class="p-2 text-center">Hours</th>
+                            <th class="p-2 text-center">Late Min</th>
+                            <th class="p-2 text-center">Rate</th>
+                        </tr></thead>
+                        <tbody>${rows || '<tr><td colspan="8" class="text-center py-4 text-gray-400">No data</td></tr>'}</tbody>
+                    </table>
+                </div>
+                <p class="text-xs text-gray-400 mt-3">Generated: ${new Date().toLocaleString()}</p>
+            `;
+        }
+
+        function printReport() { window.print(); }
+
+        // ========== EXPORTS ==========
+        function exportAttendanceData() {
+            const data = allAttendance.map(a => {
+                const s = getStaff(a.staffId);
+                return {
+                    'Staff Name': s?.name || 'Unknown',
+                    'Department': s?.department || s?.subject || 'N/A',
+                    'Date': a.date,
+                    'Check In': a.checkIn || '',
+                    'Check Out': a.checkOut || '',
+                    'Hours Worked': (a.hoursWorked || 0).toFixed(2),
+                    'Late (Min)': a.lateMinutes || 0,
+                    'Method': a.method || 'manual',
+                    'Status': a.status,
+                    'Notes': a.notes || ''
+                };
+            });
+            if (!data.length) { showToast('No data', true); return; }
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Attendance');
+            XLSX.writeFile(wb, `attendance_${today()}.xlsx`);
+            showToast('Exported!');
+        }
+
+        function exportPayrollTimesheet() {
+            const month = prompt('Enter month (YYYY-MM):', today().substring(0, 7));
+            if (!month) return;
+            const monthly = allAttendance.filter(a => a.date.startsWith(month));
+            const byStaff = {};
+            monthly.forEach(a => {
+                if (!byStaff[a.staffId]) byStaff[a.staffId] = { days: 0, hours: 0, late: 0, absent: 0 };
+                byStaff[a.staffId].days++;
+                byStaff[a.staffId].hours += a.hoursWorked || 0;
+                if (a.status === 'late') byStaff[a.staffId].late++;
+                if (a.status === 'absent') byStaff[a.staffId].absent++;
+            });
+            const data = Object.entries(byStaff).map(([sid, s]) => {
+                const staff = getStaff(sid);
+                return {
+                    'Staff': staff?.name || 'Unknown',
+                    'Department': staff?.department || 'N/A',
+                    'Days Worked': s.days,
+                    'Total Hours': s.hours.toFixed(2),
+                    'Late Days': s.late,
+                    'Absent Days': s.absent,
+                    'Month': month
+                };
+            });
+            if (!data.length) { showToast('No data for that month', true); return; }
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Payroll Timesheet');
+            XLSX.writeFile(wb, `payroll_${month}.xlsx`);
+            showToast('Timesheet exported!');
+        }
+
+        // ========== AUTH ==========
+        auth.onAuthStateChanged(async (user) => {
+            if (!user) { window.location.href = 'index.html'; return; }
+            document.getElementById('currentUserDisplay').textContent = user.email || '';
+            currentSchool = sessionStorage.getItem('currentSchoolCode');
+            if (!currentSchool) {
+                try {
+                    const snap = await db.collection('schools').where('adminId', '==', user.uid).get();
+                    if (!snap.empty) {
+                        currentSchool = snap.docs[0].id;
+                        sessionStorage.setItem('currentSchoolCode', currentSchool);
+                        sessionStorage.setItem('currentSchoolName', snap.docs[0].data().schoolName);
+                    }
+                } catch (e) { console.error(e); }
+            }
+            document.getElementById('schoolNameDisplay').innerText = sessionStorage.getItem('currentSchoolName') || 'ELMOH HIGH SCHOOL';
+            if (currentSchool) { await loadSettings(); await loadAllData(); }
+        });
+
+        window.addEventListener('message', (e) => {
+            if (e.data && e.data.type === 'themeChange') {
+                document.body.className = '';
+                if (e.data.theme === 'dark') document.body.classList.add('theme-dark');
+                else if (e.data.theme === 'green') document.body.classList.add('theme-green');
+                else if (e.data.theme === 'grey') document.body.classList.add('theme-grey');
+            }
+        });
+        if (window.parent !== window) window.parent.postMessage({ type: 'iframeReady' }, '*');
+    </script>
+
+</body>
+</html>

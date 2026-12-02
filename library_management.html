@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Library Management | LearnPro Kenya ERP</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #f0f2f5; }
+        .stat-card { background: white; border-radius: 20px; transition: all 0.3s ease; border: 1px solid #eef2ff; cursor: pointer; }
+        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 15px 30px -12px rgba(0,0,0,0.1); }
+        .toast { position: fixed; bottom: 24px; right: 24px; background: #003f87; color: white; padding: 12px 24px; border-radius: 48px; z-index: 1000; font-weight: 500; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .toast-error { background: #dc2626; }
+        .toast-success { background: #059669; }
+        .nav-tab { cursor: pointer; padding: 8px 20px; border-radius: 30px; font-size: 13px; font-weight: 500; transition: all 0.2s; }
+        .nav-tab-active { background: #003f87; color: white; }
+        .nav-tab-inactive { background: white; color: #4a5568; border: 1px solid #e2e8f0; }
+        .nav-tab-inactive:hover { background: #f1f5f9; border-color: #003f87; }
+        .book-card { background: white; border-radius: 20px; transition: all 0.3s ease; border: 1px solid #eef2ff; overflow: hidden; }
+        .book-card:hover { transform: translateY(-4px); box-shadow: 0 20px 25px -12px rgba(0,63,135,0.15); }
+        .status-badge { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 30px; font-size: 11px; font-weight: 600; }
+        .status-available { background: #dcfce7; color: #166534; }
+        .status-borrowed { background: #fef3c7; color: #92400e; }
+        .status-overdue { background: #fee2e2; color: #991b1b; }
+        .status-reserved { background: #dbeafe; color: #1e40af; }
+        .status-limited { background: #fef3c7; color: #92400e; }
+        .status-returned { background: #e5e7eb; color: #374151; }
+        .modal { z-index: 1000; }
+        .chart-container { height: 200px; position: relative; }
+        .sync-btn { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+        .loading-spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid #e2e8f0; border-radius: 50%; border-top-color: #003f87; animation: spin 0.6s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .deleted-row { background-color: #fef2f2; opacity: 0.6; }
+        .deleted-row:hover { opacity: 1; }
+        .permanent-delete-btn { background: #dc2626; color: white; }
+        .permanent-delete-btn:hover { background: #b91c1c; }
+        .author-card { background: white; border-radius: 16px; border: 1px solid #eef2ff; transition: all 0.2s; }
+        .author-card:hover { box-shadow: 0 4px 12px rgba(0,63,135,0.08); }
+        .author-badge { background: #003f87; color: white; padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+        .stock-category-card { background: white; border-radius: 16px; border: 1px solid #eef2ff; transition: all 0.2s; }
+        .stock-category-card:hover { box-shadow: 0 4px 12px rgba(0,63,135,0.08); }
+        .stock-category-header { border-bottom: 2px solid #eef2ff; padding-bottom: 8px; margin-bottom: 8px; }
+        .borrower-link { color: #003f87; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; font-weight: 600; }
+        .borrower-link:hover { color: #002a5c; }
+        .history-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .history-table td { font-size: 13px; }
+        /* Linear records */
+        .linear-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: white; border-bottom: 1px solid #f1f5f9; transition: background 0.15s; }
+        .linear-row:hover { background: #f8fafc; }
+        .linear-row:last-child { border-bottom: none; }
+        .linear-list { background: white; border-radius: 12px; border: 1px solid #eef2ff; overflow: hidden; }
+        /* System-style modal */
+        .system-modal { position: fixed; inset: 0; background: rgba(15,23,42,0.55); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .system-modal-card { background: white; border-radius: 20px; width: 100%; max-width: 480px; margin: 0 16px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); overflow: hidden; animation: modalIn 0.2s ease-out; }
+        @keyframes modalIn { from { opacity: 0; transform: scale(0.95) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        .fine-payment-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; }
+        .fine-payment-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; }
+        .fine-payment-row.total { border-top: 2px dashed #cbd5e1; margin-top: 8px; padding-top: 10px; font-weight: 700; font-size: 15px; color: #003f87; }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body>
+    <!-- Main Content -->
+    <div class="pt-14 px-6 pb-6 max-w-7xl mx-auto">
+        <div class="mb-6 flex justify-between items-center flex-wrap gap-3">
+            <div>
+                <h2 class="text-2xl font-bold text-gray-800">📚 Library Management</h2>
+                <p class="text-gray-500 text-sm">Manage books, borrowers, and library transactions</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="openBookModal()" class="px-4 py-2 bg-[#003f87] text-white rounded-lg text-sm flex items-center gap-1">
+                    <span class="material-symbols-outlined text-sm">add</span> Add Book
+                </button>
+                <button onclick="exportLibraryData()" class="px-4 py-2 border border-gray-300 rounded-lg text-sm flex items-center gap-1">
+                    <span class="material-symbols-outlined text-sm">download</span> Export
+                </button>
+                <button onclick="syncLibraryData()" id="syncBtn" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm flex items-center gap-1 sync-btn">
+                    <span class="material-symbols-outlined text-sm">sync</span> <span id="syncText">Sync</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex gap-1 mb-4 border-b pb-2 flex-wrap">
+            <button onclick="showTab('overview')" id="tabOverview" class="nav-tab nav-tab-active">📊 Overview</button>
+            <button onclick="showTab('books')" id="tabBooks" class="nav-tab nav-tab-inactive">📖 Books</button>
+            <button onclick="showTab('authors')" id="tabAuthors" class="nav-tab nav-tab-inactive">✍️ Authors & Stock</button>
+            <button onclick="showTab('borrow')" id="tabBorrow" class="nav-tab nav-tab-inactive">↩️ Borrow/Return</button>
+            <button onclick="showTab('students')" id="tabStudents" class="nav-tab nav-tab-inactive">👨‍🎓 Borrowers</button>
+            <button onclick="showTab('fines')" id="tabFines" class="nav-tab nav-tab-inactive">💰 Fines</button>
+            <button onclick="showTab('categories')" id="tabCategories" class="nav-tab nav-tab-inactive">📂 Categories</button>
+            <button onclick="showTab('trash')" id="tabTrash" class="nav-tab nav-tab-inactive">🗑️ Trash <span id="trashBadge" class="ml-1 text-xs bg-red-100 text-red-600 px-1.5 py-0.5 rounded-full">0</span></button>
+        </div>
+
+        <!-- ========== OVERVIEW TAB ========== -->
+        <div id="overviewTab">
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+                <div class="stat-card p-4 text-center"><div class="text-3xl font-bold text-blue-600" id="totalBooks">0</div><p class="text-xs text-gray-500">Total Books</p></div>
+                <div class="stat-card p-4 text-center"><div class="text-3xl font-bold text-green-600" id="availableBooks">0</div><p class="text-xs text-gray-500">Available</p></div>
+                <div class="stat-card p-4 text-center"><div class="text-3xl font-bold text-orange-600" id="borrowedBooks">0</div><p class="text-xs text-gray-500">Borrowed</p></div>
+                <div class="stat-card p-4 text-center"><div class="text-3xl font-bold text-red-600" id="overdueBooks">0</div><p class="text-xs text-gray-500">Overdue</p></div>
+                <div class="stat-card p-4 text-center"><div class="text-3xl font-bold text-purple-600" id="totalBorrowers">0</div><p class="text-xs text-gray-500">Borrowers</p></div>
+            </div>
+            <div class="grid lg:grid-cols-2 gap-6 mb-6">
+                <div class="bg-white rounded-xl p-5 shadow-sm"><h3 class="font-bold text-gray-800 mb-3">📊 Book Categories</h3><div class="chart-container"><canvas id="categoryChart"></canvas></div></div>
+                <div class="bg-white rounded-xl p-5 shadow-sm"><h3 class="font-bold text-gray-800 mb-3">📈 Borrowing Trends</h3><div class="chart-container"><canvas id="trendChart"></canvas></div></div>
+            </div>
+            <div class="bg-white rounded-xl p-5 shadow-sm">
+                <h3 class="font-bold text-gray-800 mb-3">🔄 Recent Borrowing Activity <span class="text-xs font-normal text-gray-400">(latest 4)</span></h3>
+                <div id="recentActivity" class="space-y-2"><div class="text-center py-6 text-gray-400">Loading activity...</div></div>
+            </div>
+        </div>
+
+        <!-- ========== BOOKS TAB (LINEAR) ========== -->
+        <div id="booksTab" class="hidden">
+            <div class="bg-white rounded-xl p-4 mb-4 flex flex-wrap gap-3 items-center">
+                <button onclick="openBookModal()" class="px-4 py-2 bg-[#003f87] text-white rounded-lg text-sm">+ Add Book</button>
+                <select id="bookCategoryFilter" class="px-3 py-2 border rounded-lg text-sm" onchange="loadBooks()">
+                    <option value="all">All Categories</option>
+                </select>
+                <select id="bookStatusFilter" class="px-3 py-2 border rounded-lg text-sm" onchange="loadBooks()">
+                    <option value="all">All Status</option>
+                    <option value="available">Available</option>
+                    <option value="borrowed">Borrowed</option>
+                    <option value="reserved">Reserved</option>
+                </select>
+                <input type="text" id="bookSearch" placeholder="Search books..." class="px-3 py-2 border rounded-lg text-sm flex-1 min-w-[200px]" onkeyup="loadBooks()">
+            </div>
+            <div id="booksList" class="linear-list">
+                <div class="text-center py-10 text-gray-400">Loading books...</div>
+            </div>
+        </div>
+
+        <!-- ========== AUTHORS & STOCK TAB ========== -->
+        <div id="authorsTab" class="hidden">
+            <div class="bg-white rounded-xl p-4 mb-4 flex flex-wrap gap-3 items-center">
+                <input type="text" id="authorSearch" placeholder="Search authors..." class="px-3 py-2 border rounded-lg text-sm flex-1 min-w-[200px]" onkeyup="renderAuthors()">
+                <span class="text-sm text-gray-500" id="authorCount"></span>
+            </div>
+            <div id="authorsList" class="linear-list">
+                <div class="text-center py-10 text-gray-400">Loading authors...</div>
+            </div>
+            <div class="mt-8">
+                <h3 class="text-lg font-bold text-gray-800 mb-3 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[#003f87]">inventory_2</span> Books in Stock by Category
+                </h3>
+                <div id="stockByCategoryGrid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="text-center py-10 text-gray-400 col-span-full">Loading stock...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== BORROW TAB ========== -->
+        <div id="borrowTab" class="hidden">
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="bg-white rounded-xl p-5 shadow-sm">
+                    <h3 class="font-bold text-gray-800 mb-3">📤 Borrow Book</h3>
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-2 mb-3 text-xs text-blue-700">⚡ Max 4 active books per student • No duplicate titles</div>
+                    <form id="borrowForm" class="space-y-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Select Student *</label>
+                            <select id="borrowStudent" class="w-full px-3 py-2 border rounded-lg" required><option value="">Select Student</option></select>
+                            <p class="text-xs text-gray-500 mt-1" id="studentLimitHint"></p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Select Book *</label>
+                            <select id="borrowBook" class="w-full px-3 py-2 border rounded-lg" required><option value="">Select Book</option></select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
+                            <input type="date" id="borrowDueDate" class="w-full px-3 py-2 border rounded-lg">
+                        </div>
+                        <button type="submit" class="w-full py-2.5 bg-[#003f87] text-white rounded-lg font-medium">Borrow Book</button>
+                    </form>
+                </div>
+                <div class="bg-white rounded-xl p-5 shadow-sm">
+                    <h3 class="font-bold text-gray-800 mb-3">📥 Return Book</h3>
+                    <form id="returnForm" class="space-y-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Select Borrowing *</label>
+                            <select id="returnBorrowing" class="w-full px-3 py-2 border rounded-lg" required><option value="">Select Active Borrowing</option></select>
+                        </div>
+                        <div id="returnBookDetails" class="bg-gray-50 p-3 rounded-lg text-sm hidden">
+                            <p><strong>Book:</strong> <span id="returnBookTitle">-</span></p>
+                            <p><strong>Student:</strong> <span id="returnStudentName">-</span></p>
+                            <p><strong>Borrowed:</strong> <span id="returnBorrowDate">-</span></p>
+                            <p><strong>Due:</strong> <span id="returnDueDate">-</span></p>
+                            <p><strong>Days Overdue:</strong> <span id="returnOverdueDays" class="text-red-600 font-bold">0</span></p>
+                            <p class="text-xs text-gray-500 mt-1">Fine: KSh 50 per overdue day</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Condition</label>
+                            <select id="returnCondition" class="w-full px-3 py-2 border rounded-lg">
+                                <option>Good</option><option>Fair</option><option>Poor</option><option>Damaged</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full py-2.5 bg-green-600 text-white rounded-lg font-medium">Return Book</button>
+                    </form>
+                </div>
+            </div>
+            <div class="mt-6 bg-white rounded-xl p-5 shadow-sm">
+                <h3 class="font-bold text-gray-800 mb-3">📋 Active Borrowings</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50"><tr>
+                            <th class="p-2 text-left text-xs">Book</th>
+                            <th class="p-2 text-left text-xs">Student</th>
+                            <th class="p-2 text-left text-xs">Borrowed</th>
+                            <th class="p-2 text-left text-xs">Due</th>
+                            <th class="p-2 text-left text-xs">Status</th>
+                            <th class="p-2 text-center text-xs">Action</th>
+                        </tr></thead>
+                        <tbody id="activeBorrowingsList"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== BORROWERS TAB (LINEAR) ========== -->
+        <div id="studentsTab" class="hidden">
+            <div class="bg-white rounded-xl p-4 mb-4 flex flex-wrap gap-3 items-center">
+                <input type="text" id="borrowerSearch" placeholder="Search students..." class="px-3 py-2 border rounded-lg text-sm flex-1 min-w-[200px]" onkeyup="loadBorrowers()">
+            </div>
+            <div id="borrowersList" class="linear-list">
+                <div class="text-center py-10 text-gray-400">Loading borrowers...</div>
+            </div>
+        </div>
+
+        <!-- ========== FINES TAB ========== -->
+        <div id="finesTab" class="hidden">
+            <div class="bg-white rounded-xl p-4 shadow-sm">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-gray-800">💰 Fines & Penalties</h3>
+                    <button onclick="calculateAllFines()" class="px-4 py-2 bg-[#003f87] text-white rounded-lg text-sm">Recalculate All Fines</button>
+                </div>
+                <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4 text-sm">
+                    <p class="font-semibold text-yellow-800">Fine Calculation Policy:</p>
+                    <ul class="list-disc list-inside text-yellow-700 text-xs mt-1 space-y-0.5">
+                        <li><strong>KSh 50</strong> per day for each day a book is overdue.</li>
+                        <li>Overdue days = (Today – Due Date), calculated only when the book has not been returned.</li>
+                        <li>Fines are automatically calculated when a book is returned or when "Recalculate All Fines" is clicked.</li>
+                        <li>Once paid, mark the fine as paid using the "Pay" button.</li>
+                    </ul>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50"><tr>
+                            <th class="p-2 text-left text-xs">Student</th>
+                            <th class="p-2 text-left text-xs">Book</th>
+                            <th class="p-2 text-left text-xs">Overdue Days</th>
+                            <th class="p-2 text-left text-xs">Fine Amount</th>
+                            <th class="p-2 text-left text-xs">Status</th>
+                            <th class="p-2 text-center text-xs">Action</th>
+                        </tr></thead>
+                        <tbody id="finesList"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== CATEGORIES TAB ========== -->
+        <div id="categoriesTab" class="hidden">
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="bg-white rounded-xl p-5 shadow-sm">
+                    <h3 class="font-bold text-gray-800 mb-3">📂 Manage Categories</h3>
+                    <form id="categoryForm" class="space-y-3">
+                        <input type="hidden" id="editCategoryId">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Category Name *</label>
+                            <input type="text" id="categoryName" placeholder="e.g., Fiction, Science" class="w-full px-3 py-2 border rounded-lg" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                            <textarea id="categoryDescription" rows="2" class="w-full px-3 py-2 border rounded-lg" placeholder="Category description"></textarea>
+                        </div>
+                        <button type="submit" class="w-full py-2.5 bg-[#003f87] text-white rounded-lg font-medium">Save Category</button>
+                    </form>
+                    <div class="mt-3 pt-3 border-t">
+                        <button onclick="seedPredefinedCategories(true)" class="w-full py-2 border border-blue-300 text-blue-700 rounded-lg text-sm font-medium hover:bg-blue-50">📥 Seed / Reload Predefined Categories</button>
+                        <p class="text-xs text-gray-400 mt-2">Use this if the predefined academic categories are missing.</p>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl p-5 shadow-sm">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-bold text-gray-800">📋 Categories List</h3>
+                        <span class="text-xs text-gray-500" id="categoriesCount"></span>
+                    </div>
+                    <div id="categoriesList" class="space-y-2 max-h-96 overflow-y-auto">
+                        <div class="text-center py-6 text-gray-400">Loading categories...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== TRASH TAB ========== -->
+        <div id="trashTab" class="hidden">
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="p-3 border-b bg-gray-50 flex justify-between items-center">
+                    <h3 class="font-bold text-sm">🗑️ Deleted Items</h3>
+                    <div class="flex gap-2">
+                        <button onclick="emptyTrash()" class="px-3 py-1.5 bg-red-600 text-white rounded-lg text-sm">Empty Trash</button>
+                        <button onclick="restoreAllTrash()" class="px-3 py-1.5 bg-green-600 text-white rounded-lg text-sm">Restore All</button>
+                    </div>
+                </div>
+                <div id="trashList" class="divide-y divide-gray-100 max-h-96 overflow-y-auto">
+                    <div class="p-6 text-center text-gray-400"><span class="loading-spinner"></span> Loading trash...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== MODALS ========== -->
+
+    <!-- Book Modal -->
+    <div id="bookModal" class="system-modal hidden">
+        <div class="system-modal-card" style="max-width: 720px;">
+            <div class="flex justify-between items-center p-5 border-b bg-gray-50">
+                <h3 class="text-lg font-bold text-[#003f87]" id="bookModalTitle">Add New Book</h3>
+                <button onclick="closeBookModal()" class="text-gray-400 hover:text-gray-600 text-xl leading-none">✕</button>
+            </div>
+            <form id="bookForm" class="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+                <input type="hidden" id="editBookId">
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Title *</label><input type="text" id="bookTitle" placeholder="Book title" class="w-full px-3 py-2 border rounded-lg" required></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Author *</label><input type="text" id="bookAuthor" placeholder="Author name" class="w-full px-3 py-2 border rounded-lg" required></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">ISBN</label><input type="text" id="bookIsbn" placeholder="ISBN number" class="w-full px-3 py-2 border rounded-lg"></div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Category *</label>
+                        <select id="bookCategory" class="w-full px-3 py-2 border rounded-lg" required onchange="autoFillCategoryDescription()"><option value="">Select Category</option></select>
+                        <p class="text-xs text-gray-400 mt-1" id="bookCategoryDescHint"></p>
+                    </div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Total Copies</label><input type="number" id="bookCopies" value="1" class="w-full px-3 py-2 border rounded-lg" min="1"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Available Copies</label><input type="number" id="bookAvailable" value="1" class="w-full px-3 py-2 border rounded-lg" min="0"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Publisher</label><input type="text" id="bookPublisher" placeholder="Publisher name" class="w-full px-3 py-2 border rounded-lg"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Year Published</label><input type="number" id="bookYear" placeholder="2024" class="w-full px-3 py-2 border rounded-lg" min="1900" max="2100"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Shelf Location</label><input type="text" id="bookShelf" placeholder="A1, B2, etc." class="w-full px-3 py-2 border rounded-lg"></div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                        <select id="bookStatus" class="w-full px-3 py-2 border rounded-lg">
+                            <option value="available">Available</option><option value="borrowed">Borrowed</option><option value="reserved">Reserved</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                    <textarea id="bookDescription" rows="2" class="w-full px-3 py-2 border rounded-lg" placeholder="Book description"></textarea>
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button type="submit" class="flex-1 py-2.5 bg-[#003f87] text-white rounded-lg font-medium">Save Book</button>
+                    <button type="button" onclick="closeBookModal()" class="flex-1 py-2.5 border border-gray-200 rounded-lg font-medium">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Borrower History Modal -->
+    <div id="historyModal" class="system-modal hidden">
+        <div class="system-modal-card" style="max-width: 760px;">
+            <div class="flex justify-between items-center p-5 border-b bg-gray-50">
+                <h3 class="text-lg font-bold text-[#003f87]" id="historyModalTitle">Borrowing History</h3>
+                <button onclick="closeHistoryModal()" class="text-gray-400 hover:text-gray-600 text-xl leading-none">✕</button>
+            </div>
+            <div id="historyModalBody" class="p-5 max-h-[70vh] overflow-y-auto">
+                <div class="text-center py-6 text-gray-400"><span class="loading-spinner"></span> Loading history...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fine Payment Modal (system-styled) -->
+    <div id="finePaymentModal" class="system-modal hidden">
+        <div class="system-modal-card" style="max-width: 440px;">
+            <div class="flex justify-between items-center p-5 border-b bg-gradient-to-r from-[#003f87] to-[#0056b3] text-white">
+                <h3 class="text-lg font-bold flex items-center gap-2"><span class="material-symbols-outlined">payments</span> Pay Fine</h3>
+                <button onclick="closeFinePaymentModal()" class="text-white/80 hover:text-white text-xl leading-none">✕</button>
+            </div>
+            <div class="p-5">
+                <div class="fine-payment-box mb-4">
+                    <div class="fine-payment-row"><span class="text-gray-600">Student</span><span class="font-semibold" id="fineStudent">-</span></div>
+                    <div class="fine-payment-row"><span class="text-gray-600">Book</span><span class="font-semibold" id="fineBook">-</span></div>
+                    <div class="fine-payment-row"><span class="text-gray-600">Overdue Days</span><span class="font-semibold text-red-600" id="fineDays">0</span></div>
+                    <div class="fine-payment-row"><span class="text-gray-600">Fine per Day</span><span class="font-semibold">KSh 50</span></div>
+                    <div class="fine-payment-row total"><span>Total Fine</span><span id="fineTotal">KSh 0</span></div>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Amount Being Paid (KSh)</label>
+                    <input type="number" id="fineAmountPaid" min="0" class="w-full px-3 py-2.5 border-2 border-[#003f87]/30 rounded-lg focus:border-[#003f87] focus:outline-none text-lg font-semibold" placeholder="0">
+                    <p class="text-xs text-gray-500 mt-1">Enter the amount being paid now. Balance is calculated automatically.</p>
+                </div>
+                <div class="fine-payment-box mb-4">
+                    <div class="fine-payment-row"><span class="text-gray-600">Balance Remaining</span><span class="font-bold text-orange-600" id="fineBalance">KSh 0</span></div>
+                </div>
+                <div class="flex gap-3">
+                    <button onclick="confirmFinePayment()" class="flex-1 py-2.5 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700">Confirm Payment</button>
+                    <button onclick="closeFinePaymentModal()" class="flex-1 py-2.5 border border-gray-200 rounded-lg font-medium">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Modal -->
+    <div id="deleteModal" class="system-modal hidden">
+        <div class="system-modal-card" style="max-width: 400px;">
+            <div class="p-6 text-center">
+                <div class="w-14 h-14 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4"><span class="material-symbols-outlined text-red-600 text-3xl">delete</span></div>
+                <h3 class="text-xl font-bold text-gray-800 mb-2">Confirm Delete</h3>
+                <p class="text-gray-500 mb-5" id="deleteMessage">This action cannot be undone.</p>
+                <div class="flex gap-3">
+                    <button id="confirmDeleteBtn" class="flex-1 py-2.5 bg-red-600 text-white rounded-lg font-medium">Delete</button>
+                    <button onclick="closeDeleteModal()" class="flex-1 py-2.5 border border-gray-200 rounded-lg font-medium">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Restore Modal -->
+    <div id="restoreModal" class="system-modal hidden">
+        <div class="system-modal-card" style="max-width: 400px;">
+            <div class="p-6 text-center">
+                <div class="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4"><span class="material-symbols-outlined text-green-600 text-3xl">restore_from_trash</span></div>
+                <h3 class="text-xl font-bold text-gray-800 mb-2">Restore Item?</h3>
+                <p class="text-gray-500 mb-5" id="restoreMessage">This will be restored to active items.</p>
+                <div class="flex gap-3">
+                    <button id="confirmRestoreBtn" class="flex-1 py-2.5 bg-green-600 text-white rounded-lg font-medium">Restore</button>
+                    <button onclick="closeRestoreModal()" class="flex-1 py-2.5 border border-gray-200 rounded-lg font-medium">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Permanent Delete Modal -->
+    <div id="permanentDeleteModal" class="system-modal hidden">
+        <div class="system-modal-card" style="max-width: 400px;">
+            <div class="p-6 text-center">
+                <div class="w-14 h-14 bg-red-700/10 rounded-full flex items-center justify-center mx-auto mb-4"><span class="material-symbols-outlined text-red-700 text-3xl">delete_forever</span></div>
+                <h3 class="text-xl font-bold text-gray-800 mb-2">Delete Permanently?</h3>
+                <p class="text-gray-500 mb-5" id="permanentDeleteMessage">This action cannot be undone.</p>
+                <div class="flex gap-3">
+                    <button id="confirmPermanentDeleteBtn" class="flex-1 py-2.5 bg-red-700 text-white rounded-lg font-medium">Delete Forever</button>
+                    <button onclick="closePermanentDeleteModal()" class="flex-1 py-2.5 border border-gray-200 rounded-lg font-medium">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" style="display:none" class="toast"></div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyA4cm7chJXz90yOLWPtbdIW8KlEozG1lxo",
+            authDomain: "learnpro-kenya-erp.firebaseapp.com",
+            projectId: "learnpro-kenya-erp",
+            storageBucket: "learnpro-kenya-erp.firebasestorage.app",
+            messagingSenderId: "327168081514",
+            appId: "1:327168081514:web:13cdc8b827fa76d95a9413"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        const PREDEFINED_CATEGORIES = [
+            { name: "Mathematics", description: "Books covering mathematical concepts, calculations, problem-solving, and logical reasoning." },
+            { name: "English Language", description: "Books that teach English grammar, vocabulary, comprehension, writing, speaking, and listening skills." },
+            { name: "Kiswahili", description: "Books that develop Kiswahili grammar, vocabulary, comprehension, writing, and communication skills." },
+            { name: "Science", description: "Books exploring scientific concepts, experiments, discoveries, and the natural world." },
+            { name: "Biology", description: "Books studying living organisms, their structures, functions, growth, and interactions." },
+            { name: "Chemistry", description: "Books explaining substances, their properties, chemical reactions, and composition." },
+            { name: "Physics", description: "Books exploring matter, energy, forces, motion, electricity, and physical phenomena." },
+            { name: "Geography", description: "Books about the Earth's features, climate, environment, population, and human activities." },
+            { name: "History", description: "Books examining past events, civilizations, historical figures, and societal developments." },
+            { name: "CRE (Christian Religious Education)", description: "Books teaching Christian beliefs, biblical teachings, values, morals, and faith." },
+            { name: "IRE (Islamic Religious Education)", description: "Books teaching Islamic beliefs, practices, values, teachings, and the history of Islam." },
+            { name: "Social Studies", description: "Books exploring society, communities, culture, citizenship, history, and the environment." },
+            { name: "Business Studies", description: "Books teaching business operations, entrepreneurship, commerce, financial literacy, and management." },
+            { name: "Agriculture", description: "Books about crop production, livestock farming, soil management, and agricultural practices." },
+            { name: "Computer Studies / ICT", description: "Books teaching computer skills, digital literacy, software, programming, and information technology." },
+            { name: "Home Science", description: "Books covering nutrition, clothing, family care, home management, and practical life skills." },
+            { name: "Art & Craft", description: "Books developing artistic creativity through drawing, painting, crafts, design, and practical projects." },
+            { name: "Music", description: "Books covering musical theory, instruments, singing, composition, and performance." },
+            { name: "Physical Education (PE)", description: "Books about physical fitness, sports skills, movement, games, and healthy lifestyles." },
+            { name: "French", description: "Books teaching French vocabulary, grammar, comprehension, communication, and writing skills." },
+            { name: "German", description: "Books developing German language skills, including vocabulary, grammar, reading, and communication." },
+            { name: "Arabic", description: "Books teaching Arabic language, vocabulary, grammar, reading, writing, and communication." },
+            { name: "Literature", description: "Books studying novels, short stories, poetry, drama, and literary analysis." },
+            { name: "Environmental Education", description: "Books teaching environmental conservation, sustainability, climate awareness, and responsible resource use." },
+            { name: "Life Skills Education", description: "Books helping learners develop decision-making, communication, problem-solving, relationships, and personal responsibility." },
+            { name: "Citizenship Education", description: "Books teaching rights, responsibilities, governance, democracy, national values, and civic participation." },
+            { name: "Technical & Engineering Studies", description: "Books covering practical technical skills, engineering concepts, construction, design, and technology." },
+            { name: "Revision & Exam Preparation", description: "Books containing revision materials, practice questions, past papers, and examination preparation exercises." },
+            { name: "Dictionaries", description: "Reference books providing word meanings, spelling, pronunciation, and usage." },
+            { name: "Encyclopedias", description: "Reference books providing detailed information about a wide range of subjects or specific fields." }
+        ];
+
+        const DataCache = {
+            _cache: {}, _timestamps: {}, _expiry: 5,
+            get(key) {
+                if (!this._cache[key]) return null;
+                const age = (Date.now() - this._timestamps[key]) / 1000 / 60;
+                if (age > this._expiry) { delete this._cache[key]; delete this._timestamps[key]; return null; }
+                return this._cache[key];
+            },
+            set(key, data) {
+                this._cache[key] = data; this._timestamps[key] = Date.now();
+                try { localStorage.setItem('cache_' + key, JSON.stringify({ data, timestamp: Date.now() })); } catch(e) {}
+            },
+            clear(key) {
+                if (key) { delete this._cache[key]; delete this._timestamps[key]; try { localStorage.removeItem('cache_' + key); } catch(e) {} }
+                else { this._cache = {}; this._timestamps = {}; try { Object.keys(localStorage).filter(k => k.startsWith('cache_')).forEach(k => localStorage.removeItem(k)); } catch(e) {} }
+            }
+        };
+
+        let currentSchool = null;
+        let allBooks = [], allBorrowings = [], allStudents = [], allCategories = [];
+        let deleteTargetId = null, deleteTargetType = null, restoreTargetId = null;
+        let categoryChart = null, trendChart = null;
+        let isLoading = false, categoriesSeeded = false;
+        const MAX_BOOKS_PER_STUDENT = 4;
+        const FINE_PER_DAY = 50;
+
+        // Pending return state (when fine is pending)
+        let pendingReturn = null; // { borrowingId, condition }
+
+        // Fine payment state
+        let finePaymentTarget = null; // borrowing object
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.className = `toast ${isError ? 'toast-error' : 'toast-success'}`;
+            toast.style.display = 'block';
+            setTimeout(() => toast.style.display = 'none', 3000);
+        }
+
+        async function logout() { await auth.signOut(); sessionStorage.clear(); window.location.href = 'index.html'; }
+
+        async function syncLibraryData() {
+            if (isLoading) { showToast('⏳ Already loading...', true); return; }
+            const syncText = document.getElementById('syncText');
+            if (syncText) syncText.textContent = 'Syncing...';
+            try {
+                showToast('🔄 Syncing library data from server...');
+                DataCache.clear('libraryBooks_' + currentSchool); DataCache.clear('libraryBorrowings_' + currentSchool);
+                DataCache.clear('libraryCategories_' + currentSchool); DataCache.clear('students_' + currentSchool);
+                allBooks = []; allBorrowings = []; allStudents = []; allCategories = [];
+                await loadAllData(); showToast('✅ Sync complete!');
+            } catch (error) { showToast('Sync failed: ' + error.message, true); }
+            finally { if (syncText) syncText.textContent = 'Sync'; }
+        }
+
+        async function loadAllData() {
+            if (!currentSchool || isLoading) return;
+            isLoading = true;
+            try {
+                const cachedBooks = DataCache.get('libraryBooks_' + currentSchool);
+                const cachedBorrowings = DataCache.get('libraryBorrowings_' + currentSchool);
+                const cachedStudents = DataCache.get('students_' + currentSchool);
+                const cachedCategories = DataCache.get('libraryCategories_' + currentSchool);
+
+                if (cachedBooks) {
+                    allBooks = cachedBooks; allBorrowings = cachedBorrowings || [];
+                    allStudents = cachedStudents || []; allCategories = cachedCategories || [];
+                    refreshAllViews();
+                }
+
+                const studentsSnap = await db.collection('schools').doc(currentSchool).collection('students').where('deleted', '==', false).get();
+                allStudents = []; studentsSnap.forEach(doc => allStudents.push({ id: doc.id, ...doc.data() }));
+                DataCache.set('students_' + currentSchool, allStudents);
+
+                const booksSnap = await db.collection('schools').doc(currentSchool).collection('libraryBooks').where('deleted', '==', false).get();
+                allBooks = []; booksSnap.forEach(doc => allBooks.push({ id: doc.id, ...doc.data() }));
+                DataCache.set('libraryBooks_' + currentSchool, allBooks);
+
+                const borrowingsSnap = await db.collection('schools').doc(currentSchool).collection('libraryBorrowings').where('deleted', '==', false).get();
+                allBorrowings = []; borrowingsSnap.forEach(doc => allBorrowings.push({ id: doc.id, ...doc.data() }));
+                DataCache.set('libraryBorrowings_' + currentSchool, allBorrowings);
+
+                const categoriesSnap = await db.collection('schools').doc(currentSchool).collection('libraryCategories').get();
+                allCategories = []; categoriesSnap.forEach(doc => allCategories.push({ id: doc.id, ...doc.data() }));
+                DataCache.set('libraryCategories_' + currentSchool, allCategories);
+
+                const activeCategories = allCategories.filter(c => !c.deleted);
+                if (activeCategories.length === 0 && !categoriesSeeded) {
+                    await seedPredefinedCategories(false); categoriesSeeded = true;
+                }
+
+                refreshAllViews();
+            } catch (error) {
+                console.error("Error loading data:", error);
+                if (!allBooks || allBooks.length === 0) showToast("Error loading library data", true);
+            } finally { isLoading = false; }
+        }
+
+        async function seedPredefinedCategories(force = false) {
+            if (!currentSchool) { showToast('No school context', true); return; }
+            try {
+                const categoriesRef = db.collection('schools').doc(currentSchool).collection('libraryCategories');
+                const existingSnap = await categoriesRef.get();
+                const existingNames = new Set();
+                existingSnap.forEach(doc => existingNames.add(doc.data().name));
+
+                const batch = db.batch();
+                let added = 0;
+                for (const cat of PREDEFINED_CATEGORIES) {
+                    if (force || !existingNames.has(cat.name)) {
+                        const deletedMatch = allCategories.find(c => c.name === cat.name && c.deleted);
+                        if (deletedMatch) {
+                            batch.update(categoriesRef.doc(deletedMatch.id), { deleted: false, deletedAt: null, description: cat.description, predefined: true });
+                        } else if (!existingNames.has(cat.name)) {
+                            const newDoc = categoriesRef.doc();
+                            batch.set(newDoc, { name: cat.name, description: cat.description, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), deleted: false, predefined: true });
+                            added++;
+                        }
+                    }
+                }
+                await batch.commit();
+
+                const snap = await categoriesRef.get();
+                allCategories = []; snap.forEach(doc => allCategories.push({ id: doc.id, ...doc.data() }));
+                DataCache.set('libraryCategories_' + currentSchool, allCategories);
+
+                loadCategoriesForList();
+                loadCategoriesForDropdown('bookCategory');
+                loadCategoriesForDropdown('bookCategoryFilter');
+                renderStockByCategory();
+                if (added > 0 || force) showToast(`✅ ${added} predefined categories added`);
+            } catch (error) { showToast('Could not seed categories: ' + error.message, true); }
+        }
+
+        function refreshAllViews() {
+            document.getElementById('totalBooks').innerText = allBooks.filter(b => !b.deleted).length;
+            document.getElementById('availableBooks').innerText = allBooks.filter(b => !b.deleted).reduce((sum, b) => sum + (b.available || 0), 0);
+            document.getElementById('borrowedBooks').innerText = allBorrowings.filter(b => !b.returned && !b.deleted).length;
+            document.getElementById('overdueBooks').innerText = allBorrowings.filter(b => !b.returned && !b.deleted && new Date(b.dueDate) < new Date()).length;
+            const uniqueBorrowers = new Set(allBorrowings.filter(b => !b.returned && !b.deleted).map(b => b.studentId));
+            document.getElementById('totalBorrowers').innerText = uniqueBorrowers.size;
+
+            updateTrashBadge();
+            loadOverview(); loadBooks(); renderAuthors(); renderStockByCategory();
+            loadBorrowers(); loadActiveBorrowings(); loadFines();
+            loadCategoriesForList(); updateCharts(); loadStudentsForDropdown();
+            loadBooksForBorrow(); loadReturnBorrowings();
+        }
+
+        function updateTrashBadge() {
+            const deletedCount = allBooks.filter(b => b.deleted === true).length +
+                                 allCategories.filter(c => c.deleted === true).length +
+                                 allBorrowings.filter(b => b.deleted === true).length;
+            document.getElementById('trashBadge').innerText = deletedCount;
+        }
+
+        // ==========================================
+        // OVERVIEW
+        // ==========================================
+        function loadOverview() {
+            const recent = allBorrowings.filter(b => !b.deleted).sort((a, b) => new Date(b.borrowedAt) - new Date(a.borrowedAt)).slice(0, 4);
+            const container = document.getElementById('recentActivity');
+            if (recent.length === 0) { container.innerHTML = '<div class="text-center py-6 text-gray-400">No borrowing activity yet</div>'; return; }
+            container.innerHTML = recent.map(b => {
+                const book = allBooks.find(book => book.id === b.bookId);
+                const student = allStudents.find(s => s.id === b.studentId);
+                const isReturned = b.returned;
+                return `
+                    <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                        <div>
+                            <p class="font-medium text-sm">${isReturned ? '📥 Returned' : '📤 Borrowed'}</p>
+                            <p class="text-xs text-gray-600">${book?.title || b.bookTitle || 'Unknown'} by ${student?.name || b.studentName || 'Unknown'}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-xs text-gray-500">${new Date(b.borrowedAt).toLocaleDateString()}</p>
+                            ${!isReturned ? `<span class="status-badge ${new Date(b.dueDate) < new Date() ? 'status-overdue' : 'status-borrowed'}">${new Date(b.dueDate) < new Date() ? 'Overdue' : 'Borrowed'}</span>` : '<span class="status-badge status-returned">Returned</span>'}
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function updateCharts() {
+            const categoryCounts = {};
+            allBooks.filter(b => !b.deleted).forEach(b => { const cat = b.category || 'Uncategorized'; categoryCounts[cat] = (categoryCounts[cat] || 0) + 1; });
+            const ctx1 = document.getElementById('categoryChart')?.getContext('2d');
+            if (ctx1) {
+                if (categoryChart) categoryChart.destroy();
+                categoryChart = new Chart(ctx1, { type: 'doughnut', data: { labels: Object.keys(categoryCounts), datasets: [{ data: Object.values(categoryCounts), backgroundColor: ['#003f87','#059669','#d97706','#6b7280','#8b5cf6','#ec4899','#14b8a6'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } } });
+            }
+            const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            const currentYear = new Date().getFullYear();
+            const borrowData = new Array(12).fill(0), returnData = new Array(12).fill(0);
+            allBorrowings.filter(b => !b.deleted).forEach(b => {
+                const date = new Date(b.borrowedAt);
+                if (date.getFullYear() === currentYear) borrowData[date.getMonth()]++;
+                if (b.returned && b.returnedAt) { const rd = new Date(b.returnedAt); if (rd.getFullYear() === currentYear) returnData[rd.getMonth()]++; }
+            });
+            const ctx2 = document.getElementById('trendChart')?.getContext('2d');
+            if (ctx2) {
+                if (trendChart) trendChart.destroy();
+                trendChart = new Chart(ctx2, { type: 'bar', data: { labels: months, datasets: [{ label: 'Borrowed', data: borrowData, backgroundColor: '#003f87', borderRadius: 4 }, { label: 'Returned', data: returnData, backgroundColor: '#059669', borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }, scales: { y: { beginAtZero: true, stepSize: 1 } } } });
+            }
+        }
+
+        // ==========================================
+        // BOOKS (LINEAR)
+        // ==========================================
+        function loadBooks() {
+            const category = document.getElementById('bookCategoryFilter')?.value || 'all';
+            const status = document.getElementById('bookStatusFilter')?.value || 'all';
+            const search = document.getElementById('bookSearch')?.value.toLowerCase() || '';
+
+            let filtered = allBooks.filter(b => !b.deleted);
+            if (category !== 'all') filtered = filtered.filter(b => b.category === category);
+            if (status !== 'all') filtered = filtered.filter(b => b.status === status);
+            if (search) filtered = filtered.filter(b => b.title?.toLowerCase().includes(search) || b.author?.toLowerCase().includes(search) || b.isbn?.includes(search));
+
+            const list = document.getElementById('booksList');
+            if (filtered.length === 0) { list.innerHTML = '<div class="text-center py-10 text-gray-400">No books found. Click "Add Book" to get started.</div>'; return; }
+
+            list.innerHTML = filtered.map(b => {
+                const statusClass = b.status === 'available' ? 'status-available' : b.status === 'borrowed' ? 'status-borrowed' : 'status-reserved';
+                const activeLoans = allBorrowings.filter(br => br.bookId === b.id && !br.returned && !br.deleted).length;
+                return `
+                    <div class="linear-row">
+                        <div class="flex-1 min-w-0 pr-3">
+                            <div class="flex items-center gap-2 mb-0.5">
+                                <h4 class="font-bold text-gray-800 text-sm truncate">${b.title}</h4>
+                                <span class="status-badge ${statusClass}">${b.status || 'Available'}</span>
+                            </div>
+                            <p class="text-xs text-gray-500 truncate">by ${b.author} • ${b.category || 'N/A'} • Shelf: ${b.shelf || 'N/A'}</p>
+                        </div>
+                        <div class="text-center px-3 border-l border-r border-gray-100">
+                            <div class="text-xs text-gray-400">Stock</div>
+                            <div class="text-sm font-bold text-gray-700">${b.available || 0} / ${b.copies || 0}</div>
+                        </div>
+                        <div class="text-center px-3 border-r border-gray-100">
+                            <div class="text-xs text-gray-400">On Loan</div>
+                            <div class="text-sm font-bold text-gray-700">${activeLoans}</div>
+                        </div>
+                        <div class="flex gap-1 pl-3">
+                            <button onclick="editBook('${b.id}')" class="px-2 py-1 text-blue-600 border rounded text-xs">Edit</button>
+                            <button onclick="moveBookToTrash('${b.id}', '${b.title.replace(/'/g, "\\'")}')" class="px-2 py-1 text-red-600 border rounded text-xs">Delete</button>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function openBookModal() {
+            document.getElementById('bookModalTitle').innerText = 'Add New Book';
+            document.getElementById('editBookId').value = '';
+            document.getElementById('bookForm').reset();
+            document.getElementById('bookCopies').value = 1;
+            document.getElementById('bookAvailable').value = 1;
+            document.getElementById('bookStatus').value = 'available';
+            document.getElementById('bookCategoryDescHint').textContent = '';
+            loadCategoriesForDropdown('bookCategory');
+            document.getElementById('bookModal').classList.remove('hidden');
+        }
+
+        function closeBookModal() { document.getElementById('bookModal').classList.add('hidden'); }
+
+        function autoFillCategoryDescription() {
+            const catName = document.getElementById('bookCategory').value;
+            const hint = document.getElementById('bookCategoryDescHint');
+            if (!catName) { hint.textContent = ''; return; }
+            const cat = allCategories.find(c => c.name === catName && !c.deleted);
+            if (cat && cat.description) {
+                hint.textContent = 'ℹ️ ' + cat.description;
+                hint.className = 'text-xs text-blue-600 mt-1';
+                // Auto-fill book description if empty
+                const descField = document.getElementById('bookDescription');
+                if (!descField.value.trim()) descField.value = cat.description;
+            } else {
+                hint.textContent = '';
+            }
+        }
+
+        function editBook(id) {
+            const book = allBooks.find(b => b.id === id);
+            if (book) {
+                document.getElementById('bookModalTitle').innerText = 'Edit Book';
+                document.getElementById('editBookId').value = id;
+                document.getElementById('bookTitle').value = book.title || '';
+                document.getElementById('bookAuthor').value = book.author || '';
+                document.getElementById('bookIsbn').value = book.isbn || '';
+                loadCategoriesForDropdown('bookCategory');
+                setTimeout(() => { document.getElementById('bookCategory').value = book.category || ''; autoFillCategoryDescription(); }, 100);
+                document.getElementById('bookCopies').value = book.copies || 1;
+                document.getElementById('bookAvailable').value = book.available || 0;
+                document.getElementById('bookPublisher').value = book.publisher || '';
+                document.getElementById('bookYear').value = book.year || '';
+                document.getElementById('bookShelf').value = book.shelf || '';
+                document.getElementById('bookStatus').value = book.status || 'available';
+                document.getElementById('bookDescription').value = book.description || '';
+                document.getElementById('bookModal').classList.remove('hidden');
+            }
+        }
+
+        document.getElementById('bookForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editBookId').value;
+            const data = {
+                title: document.getElementById('bookTitle').value.trim(),
+                author: document.getElementById('bookAuthor').value.trim(),
+                isbn: document.getElementById('bookIsbn').value.trim(),
+                category: document.getElementById('bookCategory').value,
+                copies: parseInt(document.getElementById('bookCopies').value) || 1,
+                available: parseInt(document.getElementById('bookAvailable').value) || 0,
+                publisher: document.getElementById('bookPublisher').value.trim(),
+                year: parseInt(document.getElementById('bookYear').value) || null,
+                shelf: document.getElementById('bookShelf').value.trim(),
+                status: document.getElementById('bookStatus').value,
+                description: document.getElementById('bookDescription').value.trim(),
+                updatedAt: new Date().toISOString()
+            };
+            if (data.available > data.copies) { showToast('Available copies cannot exceed total copies', true); return; }
+            try {
+                if (id) { await db.collection('schools').doc(currentSchool).collection('libraryBooks').doc(id).update(data); showToast('Book updated successfully'); }
+                else { data.createdAt = new Date().toISOString(); data.deleted = false; await db.collection('schools').doc(currentSchool).collection('libraryBooks').add(data); showToast('Book added successfully'); }
+                closeBookModal(); DataCache.clear('libraryBooks_' + currentSchool); await loadAllData();
+            } catch (error) { showToast('Error saving book: ' + error.message, true); }
+        });
+
+        function moveBookToTrash(id, title) {
+            deleteTargetId = id; deleteTargetType = 'book';
+            document.getElementById('deleteMessage').innerHTML = `Delete book "<strong>${title}</strong>"? It will be moved to trash.`;
+            document.getElementById('deleteModal').classList.remove('hidden');
+        }
+
+        // ==========================================
+        // AUTHORS (LINEAR) + STOCK BY CATEGORY
+        // ==========================================
+        function renderAuthors() {
+            const search = (document.getElementById('authorSearch')?.value || '').toLowerCase();
+            const authorMap = {};
+            allBooks.filter(b => !b.deleted).forEach(b => {
+                const author = b.author || 'Unknown Author';
+                if (!authorMap[author]) authorMap[author] = { author, books: [], totalStock: 0, totalCopies: 0 };
+                authorMap[author].books.push(b);
+                authorMap[author].totalStock += (b.available || 0);
+                authorMap[author].totalCopies += (b.copies || 0);
+            });
+            let authors = Object.values(authorMap);
+            if (search) authors = authors.filter(a => a.author.toLowerCase().includes(search));
+            authors.sort((a, b) => a.author.localeCompare(b.author));
+
+            const list = document.getElementById('authorsList');
+            const countEl = document.getElementById('authorCount');
+            if (countEl) countEl.textContent = `${authors.length} author${authors.length !== 1 ? 's' : ''} • ${allBooks.filter(b => !b.deleted).length} book titles`;
+
+            if (authors.length === 0) { list.innerHTML = '<div class="text-center py-10 text-gray-400">No authors found. Add some books first.</div>'; return; }
+
+            list.innerHTML = authors.map(a => `
+                <div class="linear-row items-start">
+                    <div class="flex items-center gap-3 flex-shrink-0">
+                        <div class="w-9 h-9 bg-[#003f87]/10 rounded-full flex items-center justify-center text-[#003f87] font-bold text-sm">${a.author.charAt(0).toUpperCase()}</div>
+                        <div class="min-w-0">
+                            <h4 class="font-bold text-gray-800 text-sm truncate">${a.author}</h4>
+                            <p class="text-xs text-gray-500">${a.books.length} title${a.books.length !== 1 ? 's' : ''} • ${a.totalStock} in stock</p>
+                        </div>
+                    </div>
+                    <div class="flex-1 min-w-0 pl-4">
+                        <div class="flex flex-wrap gap-1.5">
+                            ${a.books.map(b => {
+                                const stockColor = b.available > 0 ? 'text-green-600' : 'text-red-500';
+                                return `<span class="text-xs bg-gray-50 rounded px-2 py-1 inline-flex items-center gap-1">
+                                            <span class="text-gray-700 truncate max-w-[160px]">${b.title}</span>
+                                            <span class="${stockColor} font-semibold">${b.available}/${b.copies}</span>
+                                        </span>`;
+                            }).join('')}
+                        </div>
+                    </div>
+                </div>`).join('');
+        }
+
+        function renderStockByCategory() {
+            const container = document.getElementById('stockByCategoryGrid');
+            if (!container) return;
+            const activeBooks = allBooks.filter(b => !b.deleted);
+            const categoryMap = {};
+            activeBooks.forEach(book => {
+                const cat = book.category || 'Uncategorized';
+                if (!categoryMap[cat]) categoryMap[cat] = { category: cat, totalAvailable: 0, totalCopies: 0, books: [] };
+                categoryMap[cat].totalAvailable += (book.available || 0);
+                categoryMap[cat].totalCopies += (book.copies || 0);
+                categoryMap[cat].books.push(book);
+            });
+            const categories = Object.values(categoryMap).sort((a, b) => a.category.localeCompare(b.category));
+            if (categories.length === 0) { container.innerHTML = '<div class="text-center py-10 text-gray-400 col-span-full">No books in stock yet.</div>'; return; }
+            container.innerHTML = categories.map(cat => `
+                <div class="stock-category-card p-4">
+                    <div class="stock-category-header flex justify-between items-center">
+                        <h4 class="font-bold text-gray-800 text-sm flex items-center gap-1"><span class="material-symbols-outlined text-[#003f87] text-base">category</span>${cat.category}</h4>
+                        <span class="text-xs bg-[#003f87]/10 text-[#003f87] px-2 py-0.5 rounded-full font-semibold">${cat.totalAvailable} / ${cat.totalCopies}</span>
+                    </div>
+                    <div class="space-y-2 max-h-40 overflow-y-auto mt-1">
+                        ${cat.books.map(book => {
+                            const stockColor = book.available > 0 ? 'text-green-600' : 'text-red-500';
+                            return `<div class="flex justify-between items-center text-xs bg-gray-50 rounded px-2 py-1.5">
+                                        <span class="text-gray-700 truncate flex-1 mr-2" title="${book.title}">${book.title} <span class="text-gray-400">by ${book.author}</span></span>
+                                        <span class="${stockColor} font-semibold whitespace-nowrap">${book.available} / ${book.copies}</span>
+                                    </div>`;
+                        }).join('')}
+                    </div>
+                </div>`).join('');
+        }
+
+        // ==========================================
+        // BORROW / RETURN
+        // ==========================================
+        function loadStudentsForDropdown() {
+            const select = document.getElementById('borrowStudent');
+            select.innerHTML = '<option value="">Select Student</option>' + allStudents.filter(s => !s.deleted).map(s => `<option value="${s.id}">${s.name} (${s.admNo})</option>`).join('');
+        }
+
+        function loadBooksForBorrow() {
+            const select = document.getElementById('borrowBook');
+            const available = allBooks.filter(b => !b.deleted && b.status === 'available' && (b.available || 0) > 0);
+            select.innerHTML = '<option value="">Select Book</option>' + available.map(b => `<option value="${b.id}">${b.title} by ${b.author} (${b.available} available)</option>`).join('');
+        }
+
+        function loadReturnBorrowings() {
+            const select = document.getElementById('returnBorrowing');
+            if (!select) return;
+            const active = allBorrowings.filter(b => !b.returned && !b.deleted);
+            select.innerHTML = '<option value="">Select Active Borrowing</option>' + active.map(b => {
+                const book = allBooks.find(bk => bk.id === b.bookId);
+                return `<option value="${b.id}">${book?.title || b.bookTitle || 'Unknown'} — ${b.studentName || 'Unknown'}</option>`;
+            }).join('');
+        }
+
+        function loadCategoriesForDropdown(dropdownId = 'bookCategoryFilter') {
+            const select = document.getElementById(dropdownId);
+            if (!select) return;
+            const currentValue = select.value;
+            const activeCats = allCategories.filter(c => !c.deleted);
+            select.innerHTML = '<option value="">Select Category</option>' + activeCats.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+            if (currentValue && activeCats.some(c => c.name === currentValue)) select.value = currentValue;
+        }
+
+        document.getElementById('borrowStudent')?.addEventListener('change', function() {
+            const hint = document.getElementById('studentLimitHint');
+            if (!this.value) { hint.textContent = ''; return; }
+            const activeCount = allBorrowings.filter(b => b.studentId === this.value && !b.returned && !b.deleted).length;
+            if (activeCount >= MAX_BOOKS_PER_STUDENT) {
+                hint.textContent = `⚠️ This student has ${activeCount}/${MAX_BOOKS_PER_STUDENT} books — limit reached`;
+                hint.className = 'text-xs text-red-600 mt-1 font-medium';
+            } else {
+                hint.textContent = `${activeCount}/${MAX_BOOKS_PER_STUDENT} books currently borrowed`;
+                hint.className = 'text-xs text-gray-500 mt-1';
+            }
+        });
+
+        document.getElementById('borrowForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const studentId = document.getElementById('borrowStudent').value;
+            const bookId = document.getElementById('borrowBook').value;
+            const dueDate = document.getElementById('borrowDueDate').value;
+            if (!studentId || !bookId) { showToast('Please select student and book', true); return; }
+            const book = allBooks.find(b => b.id === bookId);
+            const student = allStudents.find(s => s.id === studentId);
+            if (!book || !student) { showToast('Invalid student or book', true); return; }
+            const activeBorrowings = allBorrowings.filter(b => b.studentId === studentId && !b.returned && !b.deleted);
+            if (activeBorrowings.length >= MAX_BOOKS_PER_STUDENT) { showToast(`Limit reached: ${student.name} already has ${MAX_BOOKS_PER_STUDENT} active books`, true); return; }
+            const hasDuplicate = activeBorrowings.some(b => {
+                const existingBook = allBooks.find(bk => bk.id === b.bookId);
+                return existingBook && existingBook.title.toLowerCase() === book.title.toLowerCase();
+            });
+            if (hasDuplicate) { showToast(`"${book.title}" is already borrowed by ${student.name} and not yet returned`, true); return; }
+            if ((book.available || 0) <= 0) { showToast('No copies available for this book', true); return; }
+            try {
+                await db.collection('schools').doc(currentSchool).collection('libraryBorrowings').add({
+                    bookId, bookTitle: book.title, studentId, studentName: student.name,
+                    admNo: student.admNo || '', borrowedAt: new Date().toISOString(),
+                    dueDate: dueDate || new Date(Date.now() + 14*24*60*60*1000).toISOString().split('T')[0],
+                    status: 'borrowed', returned: false, deleted: false, createdAt: new Date().toISOString()
+                });
+                await db.collection('schools').doc(currentSchool).collection('libraryBooks').doc(bookId).update({
+                    available: (book.available || 0) - 1,
+                    status: (book.available || 0) - 1 <= 0 ? 'borrowed' : 'available'
+                });
+                showToast(`"${book.title}" borrowed by ${student.name}`);
+                document.getElementById('borrowForm').reset();
+                document.getElementById('studentLimitHint').textContent = '';
+                DataCache.clear('libraryBooks_' + currentSchool); DataCache.clear('libraryBorrowings_' + currentSchool);
+                await loadAllData();
+            } catch (error) { showToast('Error borrowing: ' + error.message, true); }
+        });
+
+        async function loadActiveBorrowings() {
+            const active = allBorrowings.filter(b => !b.returned && !b.deleted);
+            const tbody = document.getElementById('activeBorrowingsList');
+            if (active.length === 0) { tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-gray-400">No active borrowings</td></tr>'; return; }
+            tbody.innerHTML = active.map(b => {
+                const book = allBooks.find(book => book.id === b.bookId);
+                const isOverdue = new Date(b.dueDate) < new Date();
+                return `<tr class="border-b">
+                    <td class="p-2 text-sm">${b.bookTitle || book?.title || 'Unknown'}</td>
+                    <td class="p-2 text-sm">${b.studentName || 'Unknown'}</td>
+                    <td class="p-2 text-sm">${new Date(b.borrowedAt).toLocaleDateString()}</td>
+                    <td class="p-2 text-sm ${isOverdue ? 'text-red-600 font-bold' : ''}">${new Date(b.dueDate).toLocaleDateString()}</td>
+                    <td class="p-2"><span class="status-badge ${isOverdue ? 'status-overdue' : 'status-borrowed'}">${isOverdue ? 'Overdue' : 'Active'}</span></td>
+                    <td class="p-2 text-center"><button onclick="returnBook('${b.id}')" class="px-2 py-1 bg-green-600 text-white rounded text-xs">Return</button></td>
+                </tr>`;
+            }).join('');
+        }
+
+        document.getElementById('returnBorrowing')?.addEventListener('change', function() {
+            const details = document.getElementById('returnBookDetails');
+            if (!this.value) { details.classList.add('hidden'); return; }
+            const borrowing = allBorrowings.find(b => b.id === this.value);
+            if (!borrowing) return;
+            const book = allBooks.find(bk => bk.id === borrowing.bookId);
+            const isOverdue = new Date(borrowing.dueDate) < new Date();
+            const daysOverdue = isOverdue ? Math.floor((new Date() - new Date(borrowing.dueDate)) / (1000 * 60 * 60 * 24)) : 0;
+            document.getElementById('returnBookTitle').textContent = book?.title || borrowing.bookTitle || '-';
+            document.getElementById('returnStudentName').textContent = borrowing.studentName || '-';
+            document.getElementById('returnBorrowDate').textContent = new Date(borrowing.borrowedAt).toLocaleDateString();
+            document.getElementById('returnDueDate').textContent = new Date(borrowing.dueDate).toLocaleDateString();
+            document.getElementById('returnOverdueDays').textContent = daysOverdue;
+            details.classList.remove('hidden');
+        });
+
+        document.getElementById('returnForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const borrowingId = document.getElementById('returnBorrowing').value;
+            if (!borrowingId) { showToast('Please select a borrowing to return', true); return; }
+            await returnBook(borrowingId, document.getElementById('returnCondition').value);
+            document.getElementById('returnForm').reset();
+            document.getElementById('returnBookDetails').classList.add('hidden');
+        });
+
+        // Smart return: if there's an unpaid fine, redirect to Fines tab and prompt payment
+        async function returnBook(borrowingId, condition = 'Good') {
+            const borrowing = allBorrowings.find(b => b.id === borrowingId);
+            if (!borrowing || borrowing.returned) { showToast('Borrowing not found or already returned', true); return; }
+
+            const isOverdue = new Date(borrowing.dueDate) < new Date();
+            const daysOverdue = isOverdue ? Math.floor((new Date() - new Date(borrowing.dueDate)) / (1000 * 60 * 60 * 24)) : 0;
+            const fine = daysOverdue * FINE_PER_DAY;
+
+            // If overdue and fine not paid -> redirect to Fines tab
+            if (isOverdue && !borrowing.finePaid) {
+                pendingReturn = { borrowingId, condition };
+                showTab('fines');
+                showToast(`⚠️ Book is overdue by ${daysOverdue} days. Pay KSh ${fine} fine first.`, true);
+                return;
+            }
+
+            // Otherwise, proceed with return
+            await performReturn(borrowingId, condition, fine);
+        }
+
+        async function performReturn(borrowingId, condition, fine) {
+            const borrowing = allBorrowings.find(b => b.id === borrowingId);
+            const book = allBooks.find(b => b.id === borrowing.bookId);
+            const isOverdue = fine > 0;
+            try {
+                await db.collection('schools').doc(currentSchool).collection('libraryBorrowings').doc(borrowingId).update({
+                    returned: true, returnedAt: new Date().toISOString(), status: 'returned', fine: fine, condition: condition
+                });
+                if (book) {
+                    const newAvailable = (book.available || 0) + 1;
+                    await db.collection('schools').doc(currentSchool).collection('libraryBooks').doc(book.id).update({
+                        available: newAvailable, status: newAvailable > 0 ? 'available' : 'borrowed'
+                    });
+                }
+                showToast(isOverdue ? `Book returned. Fine paid: KSh ${fine}` : 'Book returned successfully');
+                pendingReturn = null;
+                DataCache.clear('libraryBooks_' + currentSchool); DataCache.clear('libraryBorrowings_' + currentSchool);
+                await loadAllData();
+            } catch (error) { showToast('Error returning: ' + error.message, true); }
+        }
+
+        // ==========================================
+        // BORROWERS (LINEAR)
+        // ==========================================
+        function loadBorrowers() {
+            const search = document.getElementById('borrowerSearch')?.value.toLowerCase() || '';
+            const borrowerIds = new Set(allBorrowings.filter(b => !b.deleted).map(b => b.studentId));
+            let borrowers = allStudents.filter(s => borrowerIds.has(s.id) && !s.deleted);
+            if (search) borrowers = borrowers.filter(s => s.name?.toLowerCase().includes(search) || s.admNo?.toLowerCase().includes(search));
+            const list = document.getElementById('borrowersList');
+            if (borrowers.length === 0) { list.innerHTML = '<div class="text-center py-10 text-gray-400">No borrowers found</div>'; return; }
+            list.innerHTML = borrowers.map(s => {
+                const borrowings = allBorrowings.filter(b => b.studentId === s.id && !b.deleted);
+                const active = borrowings.filter(b => !b.returned);
+                const overdue = borrowings.filter(b => !b.returned && new Date(b.dueDate) < new Date());
+                return `
+                    <div class="linear-row">
+                        <div class="flex items-center gap-3 flex-1 min-w-0">
+                            <div class="w-9 h-9 bg-[#003f87]/10 rounded-full flex items-center justify-center text-[#003f87] font-bold text-sm flex-shrink-0">${(s.name || '?').charAt(0).toUpperCase()}</div>
+                            <div class="min-w-0">
+                                <h4 class="font-bold text-gray-800 text-sm truncate"><span class="borrower-link" onclick="showBorrowerHistory('${s.id}')">${s.name}</span></h4>
+                                <p class="text-xs text-gray-500">Adm: ${s.admNo || 'N/A'} • ${s.grade || 'N/A'}</p>
+                            </div>
+                        </div>
+                        <div class="flex gap-1">
+                            <div class="text-center px-3 border-l border-gray-100">
+                                <div class="text-xs text-gray-400">Total</div>
+                                <div class="text-sm font-bold text-blue-600">${borrowings.length}</div>
+                            </div>
+                            <div class="text-center px-3 border-l border-gray-100">
+                                <div class="text-xs text-gray-400">Active</div>
+                                <div class="text-sm font-bold text-yellow-600">${active.length}/${MAX_BOOKS_PER_STUDENT}</div>
+                            </div>
+                            <div class="text-center px-3 border-l border-r border-gray-100">
+                                <div class="text-xs text-gray-400">Overdue</div>
+                                <div class="text-sm font-bold text-red-600">${overdue.length}</div>
+                            </div>
+                            <button onclick="showBorrowerHistory('${s.id}')" class="ml-2 px-3 py-1.5 bg-[#003f87] text-white rounded text-xs">View</button>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function showBorrowerHistory(studentId) {
+            const student = allStudents.find(s => s.id === studentId);
+            if (!student) return;
+            const borrowings = allBorrowings.filter(b => b.studentId === studentId && !b.deleted).sort((a, b) => new Date(b.borrowedAt) - new Date(a.borrowedAt));
+            document.getElementById('historyModalTitle').innerHTML = `Borrowing History — <span class="text-[#003f87]">${student.name}</span> <span class="text-sm font-normal text-gray-500">(${student.admNo || 'N/A'})</span>`;
+            const body = document.getElementById('historyModalBody');
+            if (borrowings.length === 0) { body.innerHTML = '<div class="text-center py-6 text-gray-400">No borrowing history for this student.</div>'; }
+            else {
+                body.innerHTML = `
+                    <div class="overflow-x-auto">
+                        <table class="w-full history-table">
+                            <thead class="bg-gray-50"><tr>
+                                <th class="p-2 text-left">Book</th>
+                                <th class="p-2 text-left">Borrowed</th>
+                                <th class="p-2 text-left">Due</th>
+                                <th class="p-2 text-left">Returned</th>
+                                <th class="p-2 text-left">Status</th>
+                                <th class="p-2 text-center">Action</th>
+                            </tr></thead>
+                            <tbody>
+                                ${borrowings.map(b => {
+                                    const book = allBooks.find(bk => bk.id === b.bookId);
+                                    const title = book?.title || b.bookTitle || 'Unknown';
+                                    const isReturned = b.returned;
+                                    const isOverdue = !isReturned && new Date(b.dueDate) < new Date();
+                                    const statusClass = isReturned ? 'status-returned' : (isOverdue ? 'status-overdue' : 'status-borrowed');
+                                    const statusText = isReturned ? 'Returned' : (isOverdue ? 'Overdue' : 'Borrowed');
+                                    return `<tr class="border-b">
+                                        <td class="p-2">${title}</td>
+                                        <td class="p-2">${new Date(b.borrowedAt).toLocaleDateString()}</td>
+                                        <td class="p-2">${new Date(b.dueDate).toLocaleDateString()}</td>
+                                        <td class="p-2">${b.returnedAt ? new Date(b.returnedAt).toLocaleDateString() : '—'}</td>
+                                        <td class="p-2"><span class="status-badge ${statusClass}">${statusText}</span></td>
+                                        <td class="p-2 text-center">${isReturned ? `<button onclick="deleteReturnedBorrowing('${b.id}')" class="px-2 py-1 bg-red-600 text-white rounded text-xs">Delete</button>` : '—'}</td>
+                                    </tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-3">ℹ️ Only <strong>returned</strong> books can be deleted. Active borrowings cannot be removed.</p>`;
+            }
+            document.getElementById('historyModal').classList.remove('hidden');
+        }
+
+        function closeHistoryModal() { document.getElementById('historyModal').classList.add('hidden'); }
+
+        async function deleteReturnedBorrowing(borrowingId) {
+            const borrowing = allBorrowings.find(b => b.id === borrowingId);
+            if (!borrowing) return;
+            if (!borrowing.returned) { showToast('Only returned books can be deleted', true); return; }
+            if (!confirm('Delete this returned borrowing record? It will be moved to trash.')) return;
+            try {
+                await db.collection('schools').doc(currentSchool).collection('libraryBorrowings').doc(borrowingId).update({ deleted: true, deletedAt: new Date().toISOString() });
+                showToast('Returned book record moved to trash');
+                DataCache.clear('libraryBorrowings_' + currentSchool);
+                await loadAllData();
+                if (!document.getElementById('historyModal').classList.contains('hidden')) showBorrowerHistory(borrowing.studentId);
+            } catch (error) { showToast('Error deleting: ' + error.message, true); }
+        }
+
+        // ==========================================
+        // FINES (with system modal + redirect logic)
+        // ==========================================
+        function loadFines() {
+            const overdueBorrowings = allBorrowings.filter(b => !b.returned && !b.deleted && !b.finePaid && new Date(b.dueDate) < new Date());
+            const tbody = document.getElementById('finesList');
+            if (overdueBorrowings.length === 0) { tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-gray-400">No outstanding fines ✅</td></tr>'; return; }
+            tbody.innerHTML = overdueBorrowings.map(b => {
+                const daysOverdue = Math.floor((new Date() - new Date(b.dueDate)) / (1000 * 60 * 60 * 24));
+                const fine = daysOverdue * FINE_PER_DAY;
+                const isPending = pendingReturn && pendingReturn.borrowingId === b.id;
+                return `<tr class="border-b ${isPending ? 'bg-yellow-50' : ''}">
+                    <td class="p-2 text-sm">${b.studentName || 'Unknown'}</td>
+                    <td class="p-2 text-sm">${b.bookTitle || 'Unknown'}</td>
+                    <td class="p-2 text-sm">${daysOverdue} days</td>
+                    <td class="p-2 text-sm font-bold text-red-600">KSh ${fine}</td>
+                    <td class="p-2"><span class="status-badge status-overdue">Unpaid</span>${isPending ? ' <span class="text-xs text-yellow-700 font-medium">← Return pending</span>' : ''}</td>
+                    <td class="p-2 text-center"><button onclick="openFinePaymentModal('${b.id}')" class="px-3 py-1 bg-green-600 text-white rounded text-xs">Pay</button></td>
+                </tr>`;
+            }).join('');
+        }
+
+        // Open fine payment system modal
+        function openFinePaymentModal(borrowingId) {
+            const borrowing = allBorrowings.find(b => b.id === borrowingId);
+            if (!borrowing) return;
+            finePaymentTarget = borrowing;
+            const daysOverdue = Math.floor((new Date() - new Date(borrowing.dueDate)) / (1000 * 60 * 60 * 24));
+            const fine = daysOverdue * FINE_PER_DAY;
+
+            document.getElementById('fineStudent').textContent = borrowing.studentName || '-';
+            document.getElementById('fineBook').textContent = borrowing.bookTitle || '-';
+            document.getElementById('fineDays').textContent = daysOverdue + ' days';
+            document.getElementById('fineTotal').textContent = 'KSh ' + fine;
+            document.getElementById('fineAmountPaid').value = fine;
+            document.getElementById('fineBalance').textContent = 'KSh 0';
+
+            // Live balance update
+            document.getElementById('fineAmountPaid').oninput = function() {
+                const paid = parseFloat(this.value) || 0;
+                const bal = Math.max(0, fine - paid);
+                document.getElementById('fineBalance').textContent = 'KSh ' + bal.toLocaleString();
+            };
+
+            document.getElementById('finePaymentModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('fineAmountPaid').focus(), 100);
+        }
+
+        function closeFinePaymentModal() {
+            document.getElementById('finePaymentModal').classList.add('hidden');
+            finePaymentTarget = null;
+        }
+
+        async function confirmFinePayment() {
+            if (!finePaymentTarget) return;
+            const borrowing = finePaymentTarget;
+            const daysOverdue = Math.floor((new Date() - new Date(borrowing.dueDate)) / (1000 * 60 * 60 * 24));
+            const totalFine = daysOverdue * FINE_PER_DAY;
+            const amountPaid = parseFloat(document.getElementById('fineAmountPaid').value) || 0;
+            const balance = Math.max(0, totalFine - amountPaid);
+
+            if (amountPaid <= 0) { showToast('Please enter a valid amount', true); return; }
+
+            try {
+                // Mark fine as paid (or partially paid — we record amountPaid and balance)
+                const updateData = {
+                    fine: totalFine,
+                    fineAmountPaid: amountPaid,
+                    fineBalance: balance,
+                    finePaid: balance <= 0,
+                    finePaidAt: new Date().toISOString()
+                };
+                await db.collection('schools').doc(currentSchool).collection('libraryBorrowings').doc(borrowing.id).update(updateData);
+
+                if (balance > 0) {
+                    showToast(`💰 Payment of KSh ${amountPaid} recorded. Balance: KSh ${balance}`, true);
+                    closeFinePaymentModal();
+                    DataCache.clear('libraryBorrowings_' + currentSchool);
+                    await loadAllData();
+                    return;
+                }
+
+                // Full payment — close modal
+                closeFinePaymentModal();
+                showToast(`✅ Fine paid: KSh ${amountPaid}`);
+                DataCache.clear('libraryBorrowings_' + currentSchool);
+                await loadAllData();
+
+                // If there's a pending return, process it now
+                if (pendingReturn && pendingReturn.borrowingId === borrowing.id) {
+                    const { borrowingId, condition } = pendingReturn;
+                    pendingReturn = null;
+                    await performReturn(borrowingId, condition, totalFine);
+                    // Redirect back to Borrow/Return and display the success message
+                    showTab('borrow');
+                    setTimeout(() => {
+                        showToast('✅ You can now return the book', false);
+                    }, 400);
+                }
+            } catch (error) {
+                showToast('Error recording payment: ' + error.message, true);
+            }
+        }
+
+        async function calculateAllFines() {
+            showToast('Recalculating fines...');
+            DataCache.clear('libraryBorrowings_' + currentSchool);
+            await loadAllData();
+            showToast('Fines updated');
+        }
+
+        // ==========================================
+        // CATEGORIES
+        // ==========================================
+        function loadCategoriesForList() {
+            const container = document.getElementById('categoriesList');
+            const active = allCategories.filter(c => !c.deleted);
+            const countEl = document.getElementById('categoriesCount');
+            if (countEl) countEl.textContent = `${active.length} categories`;
+            if (active.length === 0) { container.innerHTML = '<div class="text-center py-6 text-gray-400">No categories yet. Click "Seed / Reload Predefined Categories" above.</div>'; return; }
+            container.innerHTML = active.map(c => `
+                <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                    <div class="min-w-0 flex-1 pr-2">
+                        <p class="font-medium truncate">${c.name} ${c.predefined ? '<span class="text-xs text-blue-500 ml-1">(predefined)</span>' : ''}</p>
+                        <p class="text-xs text-gray-500 truncate">${c.description || 'No description'}</p>
+                    </div>
+                    <div class="flex gap-2 flex-shrink-0">
+                        <button onclick="editCategory('${c.id}')" class="text-blue-600 text-sm">Edit</button>
+                        <button onclick="moveCategoryToTrash('${c.id}', '${c.name.replace(/'/g, "\\'")}')" class="text-red-600 text-sm">Delete</button>
+                    </div>
+                </div>`).join('');
+        }
+
+        document.getElementById('categoryForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editCategoryId').value;
+            const data = {
+                name: document.getElementById('categoryName').value.trim(),
+                description: document.getElementById('categoryDescription').value.trim(),
+                updatedAt: new Date().toISOString()
+            };
+            try {
+                if (id) { await db.collection('schools').doc(currentSchool).collection('libraryCategories').doc(id).update(data); showToast('Category updated'); }
+                else { data.createdAt = new Date().toISOString(); data.deleted = false; data.predefined = false; await db.collection('schools').doc(currentSchool).collection('libraryCategories').add(data); showToast('Category added'); }
+                document.getElementById('categoryForm').reset();
+                document.getElementById('editCategoryId').value = '';
+                DataCache.clear('libraryCategories_' + currentSchool);
+                await loadAllData();
+            } catch (error) { showToast('Error: ' + error.message, true); }
+        });
+
+        function editCategory(id) {
+            const category = allCategories.find(c => c.id === id);
+            if (category) {
+                document.getElementById('editCategoryId').value = id;
+                document.getElementById('categoryName').value = category.name || '';
+                document.getElementById('categoryDescription').value = category.description || '';
+            }
+        }
+
+        function moveCategoryToTrash(id, name) {
+            if (confirm(`Delete category "${name}"? It will be moved to trash.`)) {
+                db.collection('schools').doc(currentSchool).collection('libraryCategories').doc(id).update({ deleted: true, deletedAt: new Date().toISOString() }).then(() => {
+                    showToast('Category moved to trash');
+                    DataCache.clear('libraryCategories_' + currentSchool);
+                    loadAllData();
+                });
+            }
+        }
+
+        // ==========================================
+        // TRASH
+        // ==========================================
+        function renderTrash() {
+            const container = document.getElementById('trashList');
+            const allDeleted = [
+                ...allBooks.filter(b => b.deleted === true).map(b => ({ ...b, type: 'book', name: b.title })),
+                ...allCategories.filter(c => c.deleted === true).map(c => ({ ...c, type: 'category', name: c.name })),
+                ...allBorrowings.filter(b => b.deleted === true).map(b => ({ ...b, type: 'borrowing', name: `${b.bookTitle || 'Book'} (${b.studentName || 'Unknown'})` }))
+            ].sort((a, b) => new Date(b.deletedAt || 0) - new Date(a.deletedAt || 0));
+            if (allDeleted.length === 0) { container.innerHTML = '<div class="p-6 text-center text-gray-400">Trash is empty</div>'; return; }
+            const icons = { book: '📖', category: '📂', borrowing: '📤' };
+            container.innerHTML = allDeleted.map(item => `
+                <div class="p-3 flex justify-between items-center hover:bg-gray-50 deleted-row border-b">
+                    <div>
+                        <p class="font-medium text-gray-700 line-through">${item.name}</p>
+                        <p class="text-xs text-gray-400">${icons[item.type] || '📌'} ${item.type} • Deleted: ${item.deletedAt ? new Date(item.deletedAt).toLocaleDateString() : 'Unknown'}</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="restoreFromTrash('${item.id}', '${item.type}')" class="px-2 py-1 bg-green-600 text-white rounded text-xs hover:bg-green-700">♻️ Restore</button>
+                        <button onclick="permanentDelete('${item.id}', '${item.name.replace(/'/g, "\\'")}', '${item.type}')" class="px-2 py-1 bg-red-700 text-white rounded text-xs hover:bg-red-800 permanent-delete-btn">💀 Delete Forever</button>
+                    </div>
+                </div>`).join('');
+        }
+
+        async function restoreFromTrash(id, type) {
+            const collectionMap = { 'book': 'libraryBooks', 'category': 'libraryCategories', 'borrowing': 'libraryBorrowings' };
+            try {
+                await db.collection('schools').doc(currentSchool).collection(collectionMap[type]).doc(id).update({ deleted: false, deletedAt: null });
+                showToast('✅ Restored from trash');
+                DataCache.clear('libraryBooks_' + currentSchool); DataCache.clear('libraryCategories_' + currentSchool); DataCache.clear('libraryBorrowings_' + currentSchool);
+                await loadAllData();
+            } catch (error) { showToast('Error restoring: ' + error.message, true); }
+        }
+
+        async function restoreAllTrash() {
+            const allDeleted = [
+                ...allBooks.filter(b => b.deleted === true).map(b => ({ ...b, type: 'book' })),
+                ...allCategories.filter(c => c.deleted === true).map(c => ({ ...c, type: 'category' })),
+                ...allBorrowings.filter(b => b.deleted === true).map(b => ({ ...b, type: 'borrowing' }))
+            ];
+            if (allDeleted.length === 0) { showToast('Trash is empty', true); return; }
+            if (confirm(`Restore ALL ${allDeleted.length} items from trash?`)) {
+                try {
+                    const collectionMap = { 'book': 'libraryBooks', 'category': 'libraryCategories', 'borrowing': 'libraryBorrowings' };
+                    for (let item of allDeleted) await db.collection('schools').doc(currentSchool).collection(collectionMap[item.type]).doc(item.id).update({ deleted: false, deletedAt: null });
+                    showToast(`✅ ${allDeleted.length} items restored`);
+                    DataCache.clear('libraryBooks_' + currentSchool); DataCache.clear('libraryCategories_' + currentSchool); DataCache.clear('libraryBorrowings_' + currentSchool);
+                    await loadAllData();
+                } catch (error) { showToast('Error restoring: ' + error.message, true); }
+            }
+        }
+
+        async function emptyTrash() {
+            const allDeleted = [
+                ...allBooks.filter(b => b.deleted === true),
+                ...allCategories.filter(c => c.deleted === true),
+                ...allBorrowings.filter(b => b.deleted === true)
+            ];
+            if (allDeleted.length === 0) { showToast('Trash is already empty', true); return; }
+            if (confirm(`⚠️ WARNING: This will permanently delete ALL ${allDeleted.length} items in trash. This CANNOT be undone. Continue?`)) {
+                try {
+                    const collectionMap = { 'book': 'libraryBooks', 'category': 'libraryCategories', 'borrowing': 'libraryBorrowings' };
+                    const allDeletedWithType = [
+                        ...allBooks.filter(b => b.deleted === true).map(b => ({ ...b, type: 'book' })),
+                        ...allCategories.filter(c => c.deleted === true).map(c => ({ ...c, type: 'category' })),
+                        ...allBorrowings.filter(b => b.deleted === true).map(b => ({ ...b, type: 'borrowing' }))
+                    ];
+                    for (let item of allDeletedWithType) await db.collection('schools').doc(currentSchool).collection(collectionMap[item.type]).doc(item.id).delete();
+                    showToast(`🗑️ Trash emptied: ${allDeleted.length} items permanently deleted`);
+                    DataCache.clear('libraryBooks_' + currentSchool); DataCache.clear('libraryCategories_' + currentSchool); DataCache.clear('libraryBorrowings_' + currentSchool);
+                    await loadAllData();
+                } catch (error) { showToast('Error emptying trash: ' + error.message, true); }
+            }
+        }
+
+        function permanentDelete(id, name, type) {
+            deleteTargetId = id; deleteTargetType = 'permanent';
+            document.getElementById('permanentDeleteMessage').innerHTML = `⚠️ Permanently delete "${name}"? This CANNOT be undone.`;
+            document.getElementById('permanentDeleteModal').classList.remove('hidden');
+        }
+
+        // ==========================================
+        // EXPORT
+        // ==========================================
+        function exportLibraryData() {
+            const data = allBooks.filter(b => !b.deleted).map(b => ({
+                'Title': b.title, 'Author': b.author, 'ISBN': b.isbn, 'Category': b.category,
+                'Total Copies': b.copies, 'Available Stock': b.available, 'Publisher': b.publisher,
+                'Year': b.year, 'Shelf': b.shelf, 'Status': b.status
+            }));
+            if (data.length === 0) { showToast('No data to export', true); return; }
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Library');
+            XLSX.writeFile(wb, `library_${new Date().toISOString().split('T')[0]}.xlsx`);
+            showToast('Export complete!');
+        }
+
+        // ==========================================
+        // MODAL CLOSE HELPERS
+        // ==========================================
+        function closeDeleteModal() { document.getElementById('deleteModal').classList.add('hidden'); deleteTargetId = null; deleteTargetType = null; }
+        function closeRestoreModal() { document.getElementById('restoreModal').classList.add('hidden'); restoreTargetId = null; }
+        function closePermanentDeleteModal() { document.getElementById('permanentDeleteModal').classList.add('hidden'); deleteTargetId = null; deleteTargetType = null; }
+
+        // ==========================================
+        // CONFIRM HANDLERS
+        // ==========================================
+        document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+            if (!deleteTargetId) return;
+            try {
+                const collectionMap = { 'book': 'libraryBooks', 'category': 'libraryCategories', 'borrowing': 'libraryBorrowings' };
+                await db.collection('schools').doc(currentSchool).collection(collectionMap[deleteTargetType]).doc(deleteTargetId).update({ deleted: true, deletedAt: new Date().toISOString() });
+                showToast('Moved to trash');
+                closeDeleteModal();
+                DataCache.clear('libraryBooks_' + currentSchool); DataCache.clear('libraryCategories_' + currentSchool); DataCache.clear('libraryBorrowings_' + currentSchool);
+                await loadAllData();
+            } catch (error) { showToast('Error: ' + error.message, true); }
+        });
+
+        document.getElementById('confirmRestoreBtn').addEventListener('click', async () => {
+            if (!restoreTargetId) return;
+            try {
+                const collectionMap = { 'book': 'libraryBooks', 'category': 'libraryCategories', 'borrowing': 'libraryBorrowings' };
+                await db.collection('schools').doc(currentSchool).collection(collectionMap[deleteTargetType]).doc(restoreTargetId).update({ deleted: false, deletedAt: null });
+                showToast('Restored');
+                closeRestoreModal();
+                await loadAllData();
+            } catch (error) { showToast('Error: ' + error.message, true); }
+        });
+
+        document.getElementById('confirmPermanentDeleteBtn').addEventListener('click', async () => {
+            if (!deleteTargetId) return;
+            try {
+                const collectionMap = { 'book': 'libraryBooks', 'category': 'libraryCategories', 'borrowing': 'libraryBorrowings' };
+                await db.collection('schools').doc(currentSchool).collection(collectionMap[deleteTargetType]).doc(deleteTargetId).delete();
+                showToast('Permanently deleted');
+                closePermanentDeleteModal();
+                await loadAllData();
+            } catch (error) { showToast('Error: ' + error.message, true); }
+        });
+
+        // ==========================================
+        // TAB NAVIGATION
+        // ==========================================
+        function showTab(tab) {
+            document.querySelectorAll('[id$="Tab"]').forEach(el => { if (el.id !== 'trashTab') el.classList.add('hidden'); });
+            if (tab === 'trash') { document.getElementById('trashTab').classList.remove('hidden'); renderTrash(); }
+            else { const target = document.getElementById(tab + 'Tab'); if (target) target.classList.remove('hidden'); }
+            document.querySelectorAll('.nav-tab').forEach(btn => { btn.classList.remove('nav-tab-active'); btn.classList.add('nav-tab-inactive'); });
+            const tabMap = { 'overview': 'tabOverview', 'books': 'tabBooks', 'authors': 'tabAuthors', 'borrow': 'tabBorrow', 'students': 'tabStudents', 'fines': 'tabFines', 'categories': 'tabCategories', 'trash': 'tabTrash' };
+            const activeEl = document.getElementById(tabMap[tab]);
+            if (activeEl) { activeEl.classList.add('nav-tab-active'); activeEl.classList.remove('nav-tab-inactive'); }
+            if (tab === 'overview') { loadOverview(); updateCharts(); }
+            else if (tab === 'books') { loadCategoriesForDropdown('bookCategoryFilter'); loadBooks(); }
+            else if (tab === 'authors') { renderAuthors(); renderStockByCategory(); }
+            else if (tab === 'borrow') { loadStudentsForDropdown(); loadBooksForBorrow(); loadReturnBorrowings(); loadActiveBorrowings(); }
+            else if (tab === 'students') { loadBorrowers(); }
+            else if (tab === 'fines') { loadFines(); }
+            else if (tab === 'categories') { loadCategoriesForList(); }
+            else if (tab === 'trash') { renderTrash(); }
+        }
+
+        // ==========================================
+        // AUTH
+        // ==========================================
+        auth.onAuthStateChanged(async (user) => {
+            if (!user) { window.location.href = 'index.html'; return; }
+            document.getElementById('currentUserDisplay').textContent = user.email || '';
+            currentSchool = sessionStorage.getItem('currentSchoolCode');
+            if (!currentSchool) {
+                try {
+                    const snap = await db.collection('schools').where('adminId', '==', user.uid).get();
+                    if (!snap.empty) {
+                        currentSchool = snap.docs[0].id;
+                        sessionStorage.setItem('currentSchoolCode', currentSchool);
+                        sessionStorage.setItem('currentSchoolName', snap.docs[0].data().schoolName);
+                    }
+                } catch (error) { console.error('Error fetching school:', error); }
+            }
+            const schoolName = sessionStorage.getItem('currentSchoolName') || 'ELMOH HIGH SCHOOL';
+            document.getElementById('schoolNameDisplay').innerText = schoolName;
+            if (currentSchool) await loadAllData();
+            else showToast('No school found for this account', true);
+        });
+
+        window.addEventListener('message', function(event) {
+            if (event.data && event.data.type === 'themeChange') {
+                const theme = event.data.theme;
+                document.body.className = '';
+                if (theme === 'dark') document.body.classList.add('theme-dark');
+                else if (theme === 'green') document.body.classList.add('theme-green');
+                else if (theme === 'grey') document.body.classList.add('theme-grey');
+            }
+        });
+        if (window.parent !== window) window.parent.postMessage({ type: 'iframeReady' }, '*');
+    </script>
+</body>
+</html>
