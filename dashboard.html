@@ -17,6 +17,85 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: 'Inter', sans-serif; transition: background-color 0.3s, color 0.3s; }
 
+    /* ================================================================
+       FIX: Kill the blinking text caret (I-beam) over buttons/interactive
+       elements. The caret appears because text is selectable — CSS
+       `cursor` only changes the pointer shape, not the caret.
+       Solution: disable text selection on interactive elements, so the
+       browser never renders a text caret there. The pointer/arrow shape
+       is then shown via `cursor: pointer`.
+       ================================================================ */
+
+    /* 1) Disable text selection (and thus the caret) on all interactive UI */
+    button,
+    a,
+    .nav-item,
+    .stat-card,
+    .module-item,
+    .topbar-btn,
+    .theme-dd-item,
+    .notif-item,
+    [onclick],
+    .img-lightbox-close,
+    .dev-avatar-btn,
+    .logo-container,
+    .school-logo-btn {
+      -webkit-user-select: none;   /* Safari/Chrome */
+      -moz-user-select: none;      /* Firefox */
+      -ms-user-select: none;       /* old Edge/IE */
+      user-select: none;
+    }
+
+    /* 2) And ALL descendants of interactive elements (text nodes, spans, icons) */
+    button *,
+    a *,
+    .nav-item *,
+    .stat-card *,
+    .module-item *,
+    .topbar-btn *,
+    .theme-dd-item *,
+    .notif-item *,
+    [onclick] *,
+    .img-lightbox-close *,
+    .dev-avatar-btn *,
+    .logo-container *,
+    .school-logo-btn * {
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+    }
+
+    /* 3) Force pointer cursor shape on interactive elements + descendants */
+    button, a, .nav-item, .stat-card, .module-item, .topbar-btn,
+    .theme-dd-item, .notif-item, [onclick], .img-lightbox-close,
+    .dev-avatar-btn, .logo-container, .school-logo-btn {
+      cursor: pointer;
+    }
+    button *, a *, .nav-item *, .stat-card *, .module-item *, .topbar-btn *,
+    .theme-dd-item *, .notif-item *, [onclick] *, .img-lightbox-close *,
+    .dev-avatar-btn *, .logo-container *, .school-logo-btn * {
+      cursor: pointer !important;
+    }
+
+    /* 4) Re-enable selection + text caret ONLY where users actually type/select */
+    input, textarea, select, [contenteditable="true"] {
+      -webkit-user-select: text;
+      -moz-user-select: text;
+      -ms-user-select: text;
+      user-select: text;
+      cursor: text;
+    }
+    input[type="checkbox"], input[type="radio"], input[type="file"], select, button {
+      cursor: pointer;
+    }
+
+    /* 5) Non-interactive body text: arrow cursor, no selection highlight needed
+          (still selectable for copy/paste, but no caret on hover) */
+    p, span, h1, h2, h3, h4, h5, h6, label, li, td, th {
+      cursor: default;
+    }
+
     :root {
       --primary: #0056B3;
       --primary-dark: #003f87;
@@ -350,19 +429,19 @@
     <div class="flex justify-between items-center px-6 py-2.5">
 
       <!-- LEFT: System icon + name (NON-UPLOADABLE) -->
-<div class="flex items-center gap-3">
-  <div class="w-11 h-11 rounded-xl flex items-center justify-center shadow-sm overflow-hidden"
-       style="background: var(--card-bg); border: 2px solid var(--border-color);">
-    <img src="favK.png" alt="LearnPro Kenya" class="w-full h-full object-cover rounded-xl">
-  </div>
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl flex items-center justify-center shadow-sm overflow-hidden"
+             style="background: var(--card-bg); border: 2px solid var(--border-color);">
+          <img src="favK.png" alt="LearnPro Kenya" class="w-full h-full object-cover rounded-xl">
+        </div>
 
-  <div class="hidden md:block">
-    <h1 class="text-base font-black tracking-tight leading-tight" style="color: var(--primary);">LEARNPRO KENYA</h1>
-    <p class="text-[10px] tracking-wider uppercase leading-tight" style="color: var(--text-secondary);">Unified School Management</p>
-  </div>
-  <span id="schoolBadge" class="ml-2 text-xs px-3 py-1.5 rounded-full font-semibold" style="background: var(--primary); color: white;">Loading...</span>
-  <span class="text-[10px] px-2 py-0.5 rounded-full bg-green-100 text-green-700 hidden lg:inline-block font-semibold">CBE Compliant</span>
-</div>
+        <div class="hidden md:block">
+          <h1 class="text-base font-black tracking-tight leading-tight" style="color: var(--primary);">LEARNPRO KENYA</h1>
+          <p class="text-[10px] tracking-wider uppercase leading-tight" style="color: var(--text-secondary);">Unified School Management</p>
+        </div>
+        <span id="schoolBadge" class="ml-2 text-xs px-3 py-1.5 rounded-full font-semibold" style="background: var(--primary); color: white;">Loading...</span>
+        <span class="text-[10px] px-2 py-0.5 rounded-full bg-green-100 text-green-700 hidden lg:inline-block font-semibold">CBE Compliant</span>
+      </div>
       <!-- RIGHT: theme, support, notifications, email, developer avatar, logout -->
       <div class="flex items-center gap-2">
 
