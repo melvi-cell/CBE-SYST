@@ -1,0 +1,28 @@
+{
+  "background_color": "#ffffff",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "LearnPro Kenya ERP",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "LearnPro",
+  "start_url": "/",
+  "theme_color": "#1e40af",
+  "icons": [
+    {
+      "src": "https://melvi-cell.github.io/CBE-SYST/favK.png",
+      "type": "image/png",
+      "sizes": "1254x1254",
+      "isSquare": true,
+      "isPng": true,
+      "isWebp": false,
+      "isJpg": false,
+      "width": 1254,
+      "is512x512": false,
+      "is256x256": false,
+      "is192x192": false
+    }
+  ],
+  "description": "LearnPro Kenya School Management and ERP System",
+  "id": "\t/"
+}
