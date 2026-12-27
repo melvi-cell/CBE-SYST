@@ -1,28 +1,21 @@
 {
-  "background_color": "#ffffff",
-  "dir": "ltr",
-  "display": "standalone",
+  "id": "/CBE-SYST/",
   "name": "LearnPro Kenya ERP",
-  "orientation": "any",
-  "scope": "/",
   "short_name": "LearnPro",
-  "start_url": "/",
+  "description": "LearnPro Kenya School Management and ERP System",
+  "start_url": "/CBE-SYST/",
+  "scope": "/CBE-SYST/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
   "theme_color": "#1e40af",
+  "dir": "ltr",
   "icons": [
     {
       "src": "https://melvi-cell.github.io/CBE-SYST/favK.png",
       "type": "image/png",
       "sizes": "1254x1254",
-      "isSquare": true,
-      "isPng": true,
-      "isWebp": false,
-      "isJpg": false,
-      "width": 1254,
-      "is512x512": false,
-      "is256x256": false,
-      "is192x192": false
+      "purpose": "any"
     }
-  ],
-  "description": "LearnPro Kenya School Management and ERP System",
-  "id": "\t/"
+  ]
 }
