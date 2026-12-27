@@ -49,7 +49,6 @@
         .nav-links a { font-size: 14px; font-weight: 500; color: #64748b; text-decoration: none; transition: color 0.2s; cursor: pointer; }
         .nav-links a:hover { color: #0056d2; }
 
-        /* Image fills middle edge-to-edge; zero top padding so it touches the top bar */
         .split-layout {
             flex: 1 1 auto;
             min-height: 0;
@@ -59,60 +58,13 @@
             align-items: center;
             gap: clamp(28px, 6vw, 90px);
             width: 100%;
-            padding: 0 clamp(24px, 6vw, 100px); /* top padding removed */
+            padding: 0 clamp(24px, 6vw, 100px);
             background-color: #051837;
             background-image: linear-gradient(90deg, rgba(5, 24, 55, 0.48) 0%, rgba(5, 24, 55, 0.20) 48%, rgba(5, 24, 55, 0.10) 100%), url('image.png');
             background-size: 100% 100%;
             background-position: center;
             background-repeat: no-repeat;
             overflow: hidden;
-        }
-
-        /* Full-height edge ribbons: flush to both sides, sweeping inward more
-           strongly as they rise from the bottom. The background image stays visible. */
-        .split-layout::before,
-        .split-layout::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            bottom: 0;
-            width: clamp(76px, 10vw, 150px);
-            z-index: 1;
-            pointer-events: none;
-            opacity: .96;
-            background:
-                linear-gradient(145deg,
-                    rgba(255, 211, 78, .98) 0%,
-                    rgba(255, 190, 54, .88) 24%,
-                    rgba(63, 143, 238, .88) 62%,
-                    rgba(25, 91, 190, .98) 100%);
-            filter: drop-shadow(0 0 16px rgba(52, 126, 225, .28));
-        }
-        .split-layout::before {
-            left: 0;
-            border-radius: 0 0 100% 0 / 0 0 18% 0;
-            clip-path: polygon(0 0, 100% 0, 96% 14%, 86% 29%, 70% 44%,
-                               53% 59%, 34% 74%, 15% 89%, 0 100%);
-            animation: edgeRiseLeft 5.8s ease-in-out infinite alternate;
-        }
-        .split-layout::after {
-            right: 0;
-            border-radius: 0 0 0 100% / 0 0 0 18%;
-            clip-path: polygon(0 0, 100% 0, 100% 100%, 85% 89%, 66% 74%,
-                               47% 59%, 30% 44%, 14% 29%, 4% 14%);
-            animation: edgeRiseRight 5.8s ease-in-out infinite alternate;
-        }
-        @keyframes edgeRiseLeft {
-            from { clip-path: polygon(0 0, 78% 0, 75% 14%, 67% 29%, 54% 44%,
-                                      40% 59%, 26% 74%, 11% 89%, 0 100%); }
-            to   { clip-path: polygon(0 0, 100% 0, 96% 14%, 86% 29%, 70% 44%,
-                                      53% 59%, 34% 74%, 15% 89%, 0 100%); }
-        }
-        @keyframes edgeRiseRight {
-            from { clip-path: polygon(22% 0, 100% 0, 100% 100%, 89% 89%, 74% 74%,
-                                      60% 59%, 46% 44%, 33% 29%, 25% 14%); }
-            to   { clip-path: polygon(0 0, 100% 0, 100% 100%, 85% 89%, 66% 74%,
-                                      47% 59%, 30% 44%, 14% 29%, 4% 14%); }
         }
 
         .hero-copy {
@@ -157,6 +109,72 @@
             50% { transform: translateY(-13px); }
         }
         @keyframes heroReveal { from { opacity: 0; } to { opacity: 1; } }
+
+        /* ============================================================
+           ANIMATED FEATURES PARAGRAPH
+           ============================================================ */
+        .features-para {
+            max-width: 560px;
+            min-height: 5.6em;
+            font-size: clamp(13px, 1vw, 16px);
+            line-height: 1.55;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.94);
+            letter-spacing: 0.1px;
+            margin-top: 8px;
+            display: none;
+        }
+        .features-para.active { display: block; }
+
+        .features-para .caret {
+            display: inline-block;
+            width: 2px;
+            height: 1em;
+            margin-left: 2px;
+            background: #ffc45c;
+            vertical-align: -0.15em;
+            animation: caretBlink 0.9s steps(1) infinite;
+        }
+        @keyframes caretBlink {
+            0%, 49%   { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+
+        .features-para .kw {
+            color: #ffc45c;
+            font-weight: 700;
+            opacity: 0;
+            animation: kwFadeIn 0.45s ease-out forwards;
+        }
+        @keyframes kwFadeIn {
+            from { opacity: 0; transform: translateY(2px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .features-rotator {
+            margin-top: 10px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.6px;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.85);
+            min-height: 1.4em;
+            display: none;
+        }
+        .features-rotator.active { display: block; }
+        .features-rotator .dot {
+            display: inline-block;
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: #ffc45c;
+            margin-right: 8px;
+            vertical-align: middle;
+            animation: pulse-dot 1.6s ease-in-out infinite;
+        }
+        @keyframes pulse-dot {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50%      { transform: scale(0.6); opacity: 0.5; }
+        }
 
         .right-panel {
             position: relative; z-index: 3;
@@ -284,7 +302,17 @@
         .loading-spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid white; border-radius: 50%; border-top-color: transparent; animation: spin 0.6s linear infinite; margin-right: 8px; }
         @keyframes spin { to { transform: rotate(360deg); } }
 
+        .support-highlight {
+            box-shadow: 0 0 0 4px rgba(0, 86, 210, 0.35), 0 0 22px rgba(0, 86, 210, 0.25);
+            transform: scale(1.02);
+            transition: box-shadow 0.3s ease, transform 0.3s ease;
+        }
+
         @media (prefers-reduced-motion: reduce) {
+            .hero-copy { animation: none; }
+            .features-para .caret { animation: none; }
+            .features-para .kw { animation: none; opacity: 1; }
+            .features-rotator .dot { animation: none; }
         }
 
         @media (max-width: 900px) {
@@ -298,6 +326,8 @@
             .hero-copy h2 { margin-left: auto; margin-right: auto; }
             .hero-copy p { margin: 0 auto; }
             .hero-accent { margin-left: auto; margin-right: auto; }
+            .features-para { margin-left: auto; margin-right: auto; text-align: center; }
+            .features-rotator { text-align: center; }
             .right-panel { flex: 0 1 auto; width: min(100%, 440px); height: auto; }
             .nav-container { padding: 0 18px; }
             .nav-links { display: none; }
@@ -309,12 +339,12 @@
             .nav-text h1 { font-size: 14px; }
             .nav-text p { font-size: 9px; }
             .split-layout { padding: 8px 12px; gap: 8px; }
-            .split-layout::before { left: 5px; }
-            .split-layout::after { right: 5px; }
             .hero-copy .hero-kicker { margin-bottom: 6px; font-size: 9px; padding: 5px 9px; }
             .hero-copy h2 { font-size: clamp(20px, 6vw, 28px); letter-spacing: -0.8px; margin-bottom: 6px; }
             .hero-copy p { font-size: 11px; line-height: 1.4; }
             .hero-accent { margin-top: 8px; width: 50px; height: 3px; }
+            .features-para { font-size: 11px; line-height: 1.45; }
+            .features-rotator { font-size: 10px; }
             .login-container { padding: 16px 18px; border-radius: 14px; max-height: calc(100% - 16px); }
             .brand-header { margin-bottom: 8px; }
             .brand-header .welcome-heading { margin-top: 4px; font-size: 14px; }
@@ -337,6 +367,7 @@
             .login-container { padding: 12px 16px; }
             .hero-copy h2 { font-size: clamp(22px, 2.8vw, 38px); }
             .hero-copy p { font-size: 13px; }
+            .features-para { font-size: 12px; }
         }
     </style>
 </head>
@@ -354,18 +385,23 @@
                 </div>
             </div>
             <div class="nav-links">
-                <a href="#features">Features</a>
-                <a href="#support">Support</a>
-                <a href="#contact">Contact</a>
+                <a href="#features" id="navFeatures" onclick="triggerFeatures(event); return false;">Features</a>
+                <a href="#support" onclick="scrollToSection('support'); return false;">Support</a>
+                <a href="#contact" onclick="scrollToSection('contact'); return false;">Contact</a>
             </div>
         </div>
     </nav>
 
-    <main class="split-layout">
+    <main class="split-layout" id="features">
         <section class="hero-copy" aria-label="LearnPro Kenya introduction">
             <span class="hero-kicker">LEARN • GROW • EXCEL</span>
             <h2>Empowering Kenyan Schools <span>with CBE Excellence</span></h2>
-            <p>Access your specialized portal to manage CBE assessments, financial records, and student progression with our unified ERP system.</p>
+
+            <!-- Animated Features Paragraph (hidden until Features nav is clicked) -->
+            <p id="featuresParagraph" class="features-para" aria-live="polite"></p>
+            <!-- Rotating tagline (hidden until Features nav is clicked) -->
+            <div id="featuresRotator" class="features-rotator"></div>
+
             <div class="hero-accent" aria-hidden="true"></div>
         </section>
 
@@ -471,7 +507,54 @@
         try {
             db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
         } catch (e) { /* ignore */ }
-        
+
+        // ==========================================
+        // NAVIGATION
+        // ==========================================
+        function scrollToSection(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            if (id === 'support' || id === 'contact') {
+                const cards = document.querySelectorAll('#support .support-grid a');
+                cards.forEach(card => {
+                    card.classList.add('support-highlight');
+                    setTimeout(() => card.classList.remove('support-highlight'), 1400);
+                });
+            }
+
+            try {
+                history.replaceState(null, '', '#' + id);
+            } catch (e) { /* ignore */ }
+        }
+
+        // Clicking Features: scrolls to hero AND starts the animation
+        function triggerFeatures(e) {
+            if (e) e.preventDefault();
+            scrollToSection('features');
+            if (window.startFeaturesAnimation) {
+                window.startFeaturesAnimation();
+            }
+            try { history.replaceState(null, '', '#features'); } catch (err) {}
+        }
+
+        document.querySelectorAll('a[href^="#"]').forEach(link => {
+            link.addEventListener('click', (e) => {
+                const href = link.getAttribute('href');
+                if (href === '#features') return; // handled by triggerFeatures
+                if (href && href.length > 1) {
+                    const target = document.querySelector(href);
+                    if (target) {
+                        e.preventDefault();
+                        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        try { history.replaceState(null, '', href); } catch (err) {}
+                    }
+                }
+            });
+        });
+
         function showToast(msg, isError = false) {
             const toast = document.getElementById('toast');
             toast.textContent = msg;
@@ -490,7 +573,6 @@
             setTimeout(() => el.classList.remove('input-error'), 3500);
         }
 
-        // Extract any email-looking value anywhere inside a school doc (any field name)
         function extractEmailsFromDoc(data) {
             const found = new Set();
             const emailRe = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
@@ -581,7 +663,6 @@
                 if (value == null) return;
                 if (typeof value === 'string') {
                     const candidate = value.trim().toLowerCase();
-                    // Extract email addresses embedded in strings as well as plain email fields.
                     const matches = candidate.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) || [];
                     matches.forEach(address => {
                         const normalized = address.trim().toLowerCase();
@@ -636,8 +717,6 @@
             link.style.opacity = '0.6';
 
             try {
-                // Read the exact school document used by the login flow. Do not rely on a
-                // separate ping collection, which may be blocked by Firestore security rules.
                 const schoolDoc = await db.collection('schools').doc(schoolCode).get();
 
                 if (!schoolDoc.exists) {
@@ -648,7 +727,6 @@
                 const schoolData = schoolDoc.data() || {};
                 const registeredEmails = collectRegisteredEmails(schoolData);
 
-                // Also inspect the explicitly named admin/contact email fields.
                 ['adminEmail', 'adminGmail', 'adminEmailAddress', 'emailAddress',
                  'email', 'contactEmail', 'contact_email', 'administratorEmail']
                     .forEach(field => {
@@ -674,7 +752,6 @@
                     return;
                 }
 
-                // Only send a reset email after the school-code/email association is confirmed.
                 await auth.sendPasswordResetEmail(email);
                 showForgotMessage('Password reset link sent to ' + email + '. Check your inbox and spam folder.', 'success');
                 link.textContent = 'Email Sent ✓';
@@ -708,6 +785,160 @@
         function emailRe_test(s) {
             return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s || '');
         }
+    </script>
+
+    <!-- ============================================================
+         FEATURES PARAGRAPH — starts ONLY when Features nav is clicked
+         ============================================================ -->
+    <script>
+    (function () {
+        const paragraphEl = document.getElementById('featuresParagraph');
+        const rotatorEl = document.getElementById('featuresRotator');
+        if (!paragraphEl) return;
+
+        const fullText =
+            'LearnPro Kenya unifies the entire school in one *CBE-compliant ERP*. ' +
+            'Build *conflict-aware timetables* mapped to your own time slots, with ' +
+            'auto-generation, live conflict detection, trash recovery, and one-click Excel export. ' +
+            'Run full *double-entry accounting* — chart of accounts, journal entries, ' +
+            'trial balance, balance sheet, income statement, and cash-flow reports — ' +
+            'with dashboard charts and period filtering. ' +
+            'Track fees end-to-end: per-grade *fee structures*, student fee records, ' +
+            'M-Pesa / cash / bank / cheque payments, *collection-rate analytics*, ' +
+            'monthly and grade-wise charts, bulk actions, and Excel export. ' +
+            'Manage *Games & Sports* with sports, teams, fixtures, players, tournaments, ' +
+            'live match status, analytics, and bulk player registration. ' +
+            'Every module syncs to Firestore, supports soft-delete with restore, and ' +
+            'exports to Excel — so your school runs on one secure, unified platform.';
+
+        const tokens = [];
+        const regex = /\*([^*]+)\*/g;
+        let lastIndex = 0, match;
+        while ((match = regex.exec(fullText)) !== null) {
+            if (match.index > lastIndex) {
+                tokens.push({ type: 'plain', text: fullText.slice(lastIndex, match.index) });
+            }
+            tokens.push({ type: 'kw', text: match[1] });
+            lastIndex = regex.lastIndex;
+        }
+        if (lastIndex < fullText.length) {
+            tokens.push({ type: 'plain', text: fullText.slice(lastIndex) });
+        }
+
+        const chars = [];
+        tokens.forEach(tok => {
+            for (const ch of tok.text) {
+                chars.push({ ch, type: tok.type });
+            }
+        });
+
+        let charIndex = 0;
+        let isPaused = false;
+        let started = false;
+
+        const caret = document.createElement('span');
+        caret.className = 'caret';
+
+        function appendChar(charObj) {
+            const span = document.createElement('span');
+            if (charObj.type === 'kw') {
+                span.className = 'kw';
+                span.textContent = charObj.ch;
+            } else {
+                span.textContent = charObj.ch;
+            }
+            paragraphEl.insertBefore(span, caret);
+        }
+
+        function typeNext() {
+            if (isPaused) return;
+            if (charIndex >= chars.length) {
+                setTimeout(() => {
+                    paragraphEl.innerHTML = '';
+                    paragraphEl.appendChild(caret);
+                    charIndex = 0;
+                    typeNext();
+                }, 6000);
+                return;
+            }
+
+            appendChar(chars[charIndex]);
+            charIndex++;
+
+            const ch = chars[charIndex - 1].ch;
+            let delay = 18;
+            if (ch === ' ') delay = 28;
+            else if (',.'.includes(ch)) delay = 140;
+            else if ('—'.includes(ch)) delay = 160;
+            else if (chars[charIndex - 1].type === 'kw') delay = 12;
+
+            setTimeout(typeNext, delay);
+        }
+
+        // Exposed globally so the Features nav link can trigger it
+        window.startFeaturesAnimation = function () {
+            if (started) return;
+            started = true;
+
+            paragraphEl.classList.add('active');
+            if (rotatorEl) rotatorEl.classList.add('active');
+
+            paragraphEl.innerHTML = '';
+            paragraphEl.appendChild(caret);
+
+            setTimeout(typeNext, 300);
+        };
+
+        document.addEventListener('visibilitychange', () => {
+            isPaused = document.hidden;
+            if (!isPaused && started && charIndex < chars.length) {
+                typeNext();
+            }
+        });
+    })();
+
+    // Rotating tagline — also starts only when Features is clicked
+    (function () {
+        const host = document.getElementById('featuresRotator');
+        if (!host) return;
+
+        const lines = [
+            '📅 Conflict-aware timetables',
+            '📊 Double-entry accounting & reports',
+            '💰 End-to-end fee tracking',
+            '🏆 Sports, teams, fixtures & tournaments',
+            '🔄 Firestore sync • soft-delete • Excel export'
+        ];
+
+        let i = 0;
+        let rotatorStarted = false;
+        let rotatorInterval = null;
+
+        function render() {
+            host.innerHTML = '<span class="dot"></span>' + lines[i];
+            host.style.opacity = 0;
+            requestAnimationFrame(() => {
+                host.style.transition = 'opacity 0.4s ease';
+                host.style.opacity = 1;
+            });
+            setTimeout(() => {
+                host.style.transition = 'opacity 0.4s ease';
+                host.style.opacity = 0;
+            }, 2400);
+            i = (i + 1) % lines.length;
+        }
+
+        // Wrap original startFeaturesAnimation to also start the rotator
+        const originalStart = window.startFeaturesAnimation;
+        window.startFeaturesAnimation = function () {
+            if (originalStart) originalStart();
+            if (!rotatorStarted) {
+                rotatorStarted = true;
+                render();
+                rotatorInterval = setInterval(render, 3000);
+            }
+        };
+    })();
     </script>
 </body>
 </html>
